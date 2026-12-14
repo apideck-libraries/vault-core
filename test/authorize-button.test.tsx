@@ -267,7 +267,7 @@ describe('Authorize button OAuth CSRF flow', () => {
     ]);
   });
 
-  it('does not open a popup when the connection has no authorize_url', async () => {
+  it('does not show Authorize when the connection has no authorize_url', async () => {
     // Own service id: SWR's cache would otherwise serve the shopify connection
     // (with an authorize_url) cached by the previous tests.
     const serviceId = 'no-authorize-url-connector';
@@ -284,18 +284,11 @@ describe('Authorize button OAuth CSRF flow', () => {
       );
     });
     await waitFor(() => {
-      expect(screen.getByText('Authorize')).toBeInTheDocument();
+      expect(screen.getByText('Test Connector')).toBeInTheDocument();
     });
 
-    // Synchronous act and assertions: with the old string concatenation,
-    // `new URL` threw inside the async click handler, and an assertion running
-    // after Node reports that rejection would land outside the test.
-    act(() => {
-      fireEvent.click(screen.getByText('Authorize'));
-    });
-
+    expect(screen.queryByText('Authorize')).not.toBeInTheDocument();
     expect(openSpy).not.toHaveBeenCalled();
-    expect(screen.getByText('Authorize').closest('button')).not.toBeDisabled();
   });
 
   it('on oauth_complete with valid nonce: POSTs to /confirm', async () => {

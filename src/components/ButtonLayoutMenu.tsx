@@ -6,6 +6,7 @@ import { REDIRECT_URL } from '../constants/urls';
 import { Connection } from '../types/Connection';
 import { ConnectionViewType } from '../types/ConnectionViewType';
 import { SessionSettings } from '../types/Session';
+import { canStartAuthorization } from '../utils/canStartAuthorization';
 import { useConnectionActions } from '../utils/connectionActions';
 import { getApiName } from '../utils/getApiName';
 import { useAuthorizeUrlBuilder } from '../utils/useAuthorizeUrlBuilder';
@@ -253,6 +254,7 @@ const ButtonLayoutMenu: React.FC<Props> = ({
     if (
       (state === 'authorized' || state === 'callable') &&
       (auth_type === 'oauth2' || !!oauth_grant_type) &&
+      canStartAuthorization(connection) &&
       isActionAllowed('reauthorize')
     ) {
       buttons.push({

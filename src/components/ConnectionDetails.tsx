@@ -7,6 +7,7 @@ import { Connection, ConsentState } from '../types/Connection';
 import { ConnectionViewType } from '../types/ConnectionViewType';
 import { SessionSettings } from '../types/Session';
 import { authorizationVariablesRequired } from '../utils/authorizationVariablesRequired';
+import { canStartAuthorization } from '../utils/canStartAuthorization';
 import { getApiName } from '../utils/getApiName';
 import { hasApplicableScopes } from '../utils/hasApplicableScopes';
 import { hasMissingRequiredFields } from '../utils/hasMissingRequiredFields';
@@ -106,6 +107,7 @@ const ConnectionDetails = ({
     state !== 'callable' &&
     (auth_type === 'oauth2' || !!oauth_grant_type) &&
     !requiredAuthVariables &&
+    canStartAuthorization(selectedConnection) &&
     !(state === 'authorized' && hasFormFields); // Don't show authorize if already authorized with form fields - they need to configure instead
 
   const needsInput = useMemo(() => {
