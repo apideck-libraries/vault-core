@@ -7,6 +7,7 @@ import { ConnectionViewType } from '../types/ConnectionViewType';
 import { OAuthPostMessage } from '../types/OAuthCsrf';
 import { SessionSettings, VaultAction } from '../types/Session';
 import { messageOriginForPopupUrl } from './authorizeUrl';
+import { usesTokenEndpoint } from './canStartAuthorization';
 import { getPopupFeatures } from './getPopupFeatures';
 import { callConfirmEndpoint } from './oauthCsrf';
 import { isMessageFromPopup } from './oauthMessage';
@@ -59,10 +60,7 @@ export const useConnectionActions = () => {
       onConnectionChange?.(data);
     };
 
-    if (
-      selectedConnection?.oauth_grant_type === 'client_credentials' ||
-      selectedConnection?.oauth_grant_type === 'password'
-    ) {
+    if (usesTokenEndpoint(selectedConnection)) {
       try {
         const response: any = await fetch(
           `${connectionsUrl}/${selectedConnection?.unified_api}/${selectedConnection?.service_id}/token`,

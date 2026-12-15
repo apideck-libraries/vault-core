@@ -7,6 +7,7 @@ import { REDIRECT_URL } from '../constants/urls';
 import { Connection } from '../types/Connection';
 import { ConnectionViewType } from '../types/ConnectionViewType';
 import { SessionSettings } from '../types/Session';
+import { canStartAuthorization } from '../utils/canStartAuthorization';
 import { useConnectionActions } from '../utils/connectionActions';
 import { useAuthorizeUrlBuilder } from '../utils/useAuthorizeUrlBuilder';
 import { useConnections } from '../utils/useConnections';
@@ -210,6 +211,7 @@ const TopBar = ({
     if (
       (state === 'authorized' || state === 'callable') &&
       (auth_type === 'oauth2' || !!oauth_grant_type) &&
+      canStartAuthorization(selectedConnection) &&
       isActionAllowed('reauthorize')
     ) {
       options.push({

@@ -6,6 +6,7 @@ import { useSWRConfig } from 'swr';
 import { Connection } from '../types/Connection';
 import { OAuthPostMessage } from '../types/OAuthCsrf';
 import { messageOriginForPopupUrl } from '../utils/authorizeUrl';
+import { usesTokenEndpoint } from '../utils/canStartAuthorization';
 import { getPopupFeatures } from '../utils/getPopupFeatures';
 import { callConfirmEndpoint } from '../utils/oauthCsrf';
 import { isMessageFromPopup } from '../utils/oauthMessage';
@@ -49,10 +50,7 @@ const AuthorizeButton = ({ connection, autoStartAuthorization }: Props) => {
 
   const authorizeConnection = async () => {
     setIsLoading(true);
-    if (
-      connection.oauth_grant_type === 'client_credentials' ||
-      connection.oauth_grant_type === 'password'
-    ) {
+    if (usesTokenEndpoint(connection)) {
       try {
         const response: any = await fetch(
           `${connectionsUrl}/${connection.unified_api}/${connection.service_id}/token`,
