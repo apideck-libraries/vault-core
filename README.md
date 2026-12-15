@@ -208,8 +208,11 @@ Draft releases, prereleases and tag pushes alone do not publish packages.
 
 ### One-time setup
 
-1. Protect release tags and restrict the GitHub environments `npm` and
-   `iframe-vault` to release tags. Require a reviewer for each environment.
+1. Protect release tags. Restrict the `npm` environment to release tags.
+   Allow release tags and the exact branch `main` in the `iframe-vault`
+   environment. Only manual recovery needs the branch rule. Require a
+   reviewer for both environments. Check the workflow and ref before approval
+   because other workflows on an allowed ref can also request access.
 2. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
    for `@apideck/react-vault`. Select GitHub Actions, owner `apideck-libraries`,
    repository `vault-core`, workflow `release.yml` and environment `npm`.
@@ -259,7 +262,27 @@ Compare `npm view @apideck/react-vault@latest version dist.integrity` with
 the release tag and the hash in the build log. A successful dispatch only
 confirms that GitHub accepted the request.
 
-If the registry still shows the previous version, wait for the new version and
-retry only the downstream job. If the hash differs, stop and investigate.
-If dispatch fails, check for an existing downstream run before retrying that
-job. Check npm for staged and published versions before any staging retry.
+If the registry still shows the previous version, wait for publication.
+If the hash differs, stop and investigate. Check npm for staged and published
+versions before any staging retry.
+
+### Retry only the iframe update
+
+1. Check the [downstream runs](https://github.com/apideck-io/iframe-vault/actions/workflows/update-react-vault.yml)
+   for an existing request. If one started, inspect that run first. Wait for
+   the original release run to finish or cancel a stuck dispatch.
+2. Copy the numeric run ID from the original release URL after `/actions/runs/`.
+   Use the release run, not a job ID or a previous recovery run. Its
+   `react-vault` artifact must still be available (seven days by default).
+3. Open [Stage React Vault](https://github.com/apideck-libraries/vault-core/actions/workflows/release.yml),
+   select **Run workflow** on `main` and enter the run ID. Review the
+   request and approve only the `iframe-vault` environment.
+4. Recovery checks the release, tag commit and original artifact against
+   npm `latest` before it requests the update. It skips build and staging.
+   Confirm that the downstream run succeeded and check its PR. If the iframe
+   already pins that version, expect no changes and no PR.
+
+If the artifact has expired, recovery stops. Verify the npm version and hash
+against the original build log and follow the manual steps in the
+[iframe release guide](https://github.com/apideck-io/iframe-vault#release-vault-changes).
+Do not republish a version to retry dispatch.
