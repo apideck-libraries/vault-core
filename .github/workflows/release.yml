@@ -1,4 +1,4 @@
-name: Publish React Vault
+name: Stage React Vault
 on:
   release:
     types: [published]
@@ -29,7 +29,7 @@ jobs:
     needs: check-tag
     uses: ./.github/workflows/main.yml
 
-  publish:
+  stage:
     needs: verify
     environment: npm
     runs-on: ubuntu-latest
@@ -41,17 +41,29 @@ jobs:
         with:
           node-version: 24.22.3
           package-manager-cache: false
+      - run: npm install --global --ignore-scripts npm@11.21.3
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: react-vault
-      - run: npm publish ./react-vault.tgz --access public --provenance --ignore-scripts
+      - run: npm stage publish ./react-vault.tgz --access public --provenance --ignore-scripts
 
   update-iframe-vault:
-    needs: publish
+    needs: stage
     environment: iframe-vault
     runs-on: ubuntu-latest
     permissions: {}
     steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: react-vault
+      - name: Verify that npm latest matches the approved release
+        shell: bash
+        run: |
+          integrity="sha512-$(openssl dgst -sha512 -binary react-vault.tgz | openssl base64 -A)"
+          curl --fail --silent --show-error https://registry.npmjs.org/@apideck%2freact-vault/latest |
+            jq -e --arg version "${GITHUB_REF_NAME#v}" --arg integrity "$integrity" '
+              .name == "@apideck/react-vault" and .version == $version and .dist.integrity == $integrity
+            '
       - name: Request the downstream dependency update
         env:
           GH_TOKEN: ${{ secrets.IFRAME_VAULT_DISPATCH_TOKEN }}

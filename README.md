@@ -193,6 +193,9 @@ The example imports the generated CSS. To inspect the tested build, run
 `node scripts/package.mjs <existing-output-directory>`. This writes
 `react-vault.tgz` and prints its integrity hash without publishing it.
 
+The release tests use Bash, OpenSSL and jq. They intercept staging, registry
+requests and downstream dispatch.
+
 ## Release to npm
 
 Publishing a stable GitHub Release starts [the release workflow](.github/workflows/release.yml).
@@ -201,11 +204,13 @@ Draft releases, prereleases and tag pushes alone do not publish packages.
 ### One-time setup
 
 1. Protect release tags and restrict the GitHub environments `npm` and
-   `iframe-vault` to release tags. Require approval before publication.
+   `iframe-vault` to release tags. Require a reviewer for each environment.
 2. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
    for `@apideck/react-vault`. Select GitHub Actions, owner `apideck-libraries`,
    repository `vault-core`, workflow `release.yml` and environment `npm`.
-   Use GitHub-hosted runners. The publish job uses OIDC and needs no npm token.
+   Allow only `npm stage publish`. Leave direct publication and dist-tag
+   management unchecked. The GitHub-hosted runner uses OIDC without an npm token.
+   Complete the first release within the validation window shown by npm.
 3. In the `iframe-vault` environment, set `IFRAME_VAULT_DISPATCH_TOKEN` to a
    fine-grained token with Actions write access only to `apideck-io/iframe-vault`.
 
@@ -216,13 +221,22 @@ Draft releases, prereleases and tag pushes alone do not publish packages.
 2. After merge, publish a GitHub Release with tag `vX.Y.Z` at the tip of
    `main`. The tag must match the package version. The workflow checks the
    commit, runs CI and uploads the verified tarball.
-3. Review the run and approve the `npm` environment. The publish job sends
-   that tarball to npm with provenance. Confirm the version and compare
-   `npm view @apideck/react-vault@X.Y.Z dist.integrity` with the build log.
-4. After publication, the workflow requests the downstream update. Check
-   `update-react-vault.yml` in `iframe-vault` for the result. If it requires
+3. Review the run and approve the `npm` environment. The job installs
+   npm 11.21.3 because Node 24.22.3 ships an older CLI without staging.
+   It runs `npm stage publish` on the verified tarball with provenance.
+4. Open **Staged Packages** on npmjs.com. Check the version and tarball against
+   the build log, then [approve with 2FA](https://docs.npmjs.com/staged-publishing/).
+   This publishes the package. If you reject it, reject the pending
+   `iframe-vault` job too.
+5. After publication, approve the `iframe-vault` environment in the same run.
+   The job checks the name, version and SHA-512 integrity of npm `latest`
+   against the release tag and build artifact before it requests the update.
+   Complete this step before the artifact expires after seven days.
+6. Check `update-react-vault.yml` in `iframe-vault` for the result. If it requires
    manual patch review, preserve the patch until the replacement passes the
    browser checks. Review and deploy the downstream change separately.
 
-If dispatch fails after npm accepts the package, retry only the downstream
-job. If publication status is uncertain, check npm before any retry.
+If the registry still shows the previous version, wait for the new version and
+retry only the downstream job. If the hash differs, stop and investigate.
+If dispatch fails, check for an existing downstream run before retrying that
+job. Check npm for staged and published versions before any staging retry.
