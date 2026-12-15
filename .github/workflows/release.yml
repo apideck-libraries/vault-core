@@ -1,0 +1,70 @@
+name: Stage React Vault
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  check-tag:
+    if: github.repository == 'apideck-libraries/vault-core' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a stable tag on main
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$GITHUB_REF" = "refs/tags/$TAG"
+          test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          test "v$(node -p 'require("./package.json").version')" = "$TAG"
+
+  verify:
+    needs: check-tag
+    uses: ./.github/workflows/main.yml
+
+  stage:
+    needs: verify
+    environment: npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts npm@11.21.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: react-vault
+      - run: npm stage publish ./react-vault.tgz --access public --provenance --ignore-scripts
+
+  update-iframe-vault:
+    needs: stage
+    environment: iframe-vault
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: react-vault
+      - name: Verify that npm latest matches the approved release
+        shell: bash
+        run: |
+          integrity="sha512-$(openssl dgst -sha512 -binary react-vault.tgz | openssl base64 -A)"
+          curl --fail --silent --show-error https://registry.npmjs.org/@apideck%2freact-vault/latest |
+            jq -e --arg version "${GITHUB_REF_NAME#v}" --arg integrity "$integrity" '
+              .name == "@apideck/react-vault" and .version == $version and .dist.integrity == $integrity
+            '
+      - name: Request the downstream dependency update
+        env:
+          GH_TOKEN: ${{ secrets.IFRAME_VAULT_DISPATCH_TOKEN }}
+        run: gh workflow run update-react-vault.yml --repo apideck-io/iframe-vault --ref main
