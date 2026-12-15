@@ -132,6 +132,9 @@ const FieldMapping = ({
                           {mapping?.value && (
                             <button
                               className="inline-flex items-center p-1.5 text-sm font-medium text-center text-gray-500 bg-gray-100 ring-1 ring-gray-300/60 rounded-lg hover:bg-gray-50 focus:ring-4 focus:outline-none focus:ring-gray-50"
+                              aria-label={t('Edit mapping {{name}}', {
+                                name: mapping.label || mapping.key,
+                              })}
                               onClick={() => setSelectedCustomMapping(mapping)}
                             >
                               <svg

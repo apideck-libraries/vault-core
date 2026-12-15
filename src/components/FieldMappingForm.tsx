@@ -1,3 +1,4 @@
+import { getDisplayValue } from '../utils/getDisplayValue';
 import { Button, useToast } from '@apideck/components';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -119,6 +120,7 @@ const FieldMappingForm = ({
   const createCustomMapping = async () => {
     if (!selectedConnection || !selectedMapping) return;
 
+    let saved = false;
     try {
       setIsLoading(true);
 
@@ -149,7 +151,7 @@ const FieldMappingForm = ({
             ) || [],
         };
         mutate(detailUrl, { data: updatedConnection }, { revalidate: false });
-        setSelectedCustomMapping(null);
+        saved = true;
       }
     } catch (error) {
       addToast({
@@ -160,6 +162,7 @@ const FieldMappingForm = ({
     } finally {
       setIsLoading(false);
     }
+    if (saved) setSelectedCustomMapping(null);
   };
 
   return (
@@ -271,27 +274,6 @@ type OriginFieldCardProps = {
   selectedCustomMapping: any;
   open?: boolean;
   responseDataPath?: string;
-};
-
-const getDisplayValue = (value: any) => {
-  if (value === undefined || value === null) return '';
-  if (typeof value === 'boolean') return value.toString();
-  if (Array.isArray(value)) {
-    if (value.length === 0) return '[]';
-    if (typeof value[0] === 'object') {
-      // Find first non-null value and create new object with just that key-value pair
-      const firstObj = value[0];
-      const nonNullKey = Object.entries(firstObj).find(
-        ([_, val]) => val !== null
-      )?.[0];
-      const result = nonNullKey
-        ? { [nonNullKey]: firstObj[nonNullKey] }
-        : firstObj;
-      return `[${JSON.stringify(result, null, 2)}]`;
-    }
-    return `[${value.slice(0, 2).join(', ')}${value.length > 2 ? '...' : ''}]`;
-  }
-  return value;
 };
 
 const OriginFieldCard = ({

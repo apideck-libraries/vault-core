@@ -262,3 +262,25 @@ it('reports a server failure when loading history', async () => {
   });
   await screen.findByText('Unable to load consent history');
 });
+
+it.each([
+  ['Accept', 'pending', ''],
+  ['Deny', 'pending', 'Yes, deny access'],
+  ['Revoke access', 'granted', 'Yes, revoke access'],
+])(
+  'allows retry after a network error during %s',
+  async (action, state, confirm) => {
+    const { writes } = setup({
+      state,
+      history: state === 'granted',
+      patch: async () => {
+        throw new Error('Offline');
+      },
+    });
+    fireEvent.click(await screen.findByText(action));
+    if (confirm) fireEvent.click(await screen.findByText(confirm));
+    await screen.findByText('Offline');
+    expect(screen.getByText(state + ':selected:idle')).toBeInTheDocument();
+    expect(writes).toHaveBeenCalledTimes(1);
+  }
+);

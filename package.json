@@ -51,6 +51,21 @@
     "trailingComma": "es5"
   },
   "jest": {
+    "globals": {
+      "ts-jest": {
+        "tsConfig": {
+          "target": "es2020"
+        }
+      }
+    },
+    "coverageThreshold": {
+      "global": {
+        "branches": 90,
+        "functions": 90,
+        "lines": 90,
+        "statements": 90
+      }
+    },
     "moduleNameMapper": {
       "^markdown-to-jsx/entities$": "<rootDir>/node_modules/markdown-to-jsx/dist/entities.browser.cjs"
     }

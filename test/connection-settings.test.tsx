@@ -37,7 +37,10 @@ function Panel({ view }: { view: ConnectionViewType }) {
   ) : null;
 }
 
-function setup(view = ConnectionViewType.ConfigurableResources) {
+function setup(
+  view = ConnectionViewType.ConfigurableResources,
+  overrides: Partial<typeof mapping> & { custom_field?: boolean } = {}
+) {
   setupIntersectionObserverMock();
   const connection = {
     id: 'crm+example',
@@ -47,7 +50,7 @@ function setup(view = ConnectionViewType.ConfigurableResources) {
     state: 'callable',
     enabled: true,
     form_fields: [],
-    custom_mappings: [mapping],
+    custom_mappings: [{ ...mapping, ...overrides }],
     configurable_resources:
       view === ConnectionViewType.ConfigurableResources ? ['contacts'] : [],
   };
@@ -85,6 +88,59 @@ function setup(view = ConnectionViewType.ConfigurableResources) {
       return json({ data: connection });
     }
     if (input === config) return loadConfig(region);
+    if (input === detail + '/contacts/schema')
+      return json({
+        data: {
+          response_data_path: 'data',
+          properties: {
+            data: {
+              properties: {
+                email: {
+                  description: "$['email']",
+                  type: 'string',
+                  example: 'old@example.test',
+                },
+                address: {
+                  type: 'object',
+                  properties: {
+                    city: {
+                      type: 'string',
+                      description: "$['data']['address']['city']",
+                      example: 'Ghent',
+                    },
+                  },
+                },
+                tags: {
+                  type: 'array',
+                  description: "$['data']['tags']",
+                  example: ['red', 'green', 'blue'],
+                },
+              },
+            },
+          },
+        },
+      });
+    if (input === detail + '/contacts/example')
+      return json({
+        data: { example_response: { data: { address: { city: 'Ghent' } } } },
+      });
+    if (input === detail + '/contacts/custom-fields')
+      return json({
+        data: [
+          { name: 'Department', finder: 'dept', value: 'Sales' },
+          { name: 'Manager', finder: 'manager', value: 'Jo' },
+        ],
+      });
+    if (
+      input === mappingUrl &&
+      (init?.method === 'POST' || init?.method === 'PATCH')
+    ) {
+      const body = JSON.parse(String(init.body));
+      return (
+        writes(input, init.method, body) ||
+        json({ data: { ...mapping, ...body } })
+      );
+    }
     if (input === mappingUrl && init?.method === 'DELETE') {
       const response = writes(input, init.method);
       if (response) return response;
@@ -178,4 +234,122 @@ it('does not report removal when deleting a mapping fails', async () => {
   await screen.findByText('Mapping removal failed (HTTP 503)');
   expect(screen.queryByText('Mapping removed.')).toBeNull();
   expect(screen.getByText('Extra')).toBeInTheDocument();
+});
+
+it('creates a mapping from a nested response property and shows it in the list', async () => {
+  const { writes } = setup(ConnectionViewType.CustomMapping, { value: '' });
+  fireEvent.click(await screen.findByText('Map field'));
+  expect(
+    screen.getByText('Save field mapping').closest('button')
+  ).toBeDisabled();
+  fireEvent.click(screen.getByText('Edit'));
+  fireEvent.click(await screen.findByText('address'));
+  fireEvent.click(await screen.findByText('city'));
+  expect(await screen.findByText('Ghent')).toBeInTheDocument();
+  expect(screen.getByText('address.city')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Save field mapping'));
+  await screen.findByText('Mapping created.');
+  expect(writes).toHaveBeenCalledWith(mappingUrl, 'POST', {
+    value: "$['data']['address']['city']",
+  });
+  expect(screen.getByText('city')).toBeInTheDocument();
+});
+
+it('saves a custom field by its finder instead of its displayed value', async () => {
+  const { writes } = setup(ConnectionViewType.CustomMapping, {
+    value: '',
+    custom_field: true,
+  });
+  fireEvent.click(await screen.findByText('Map field'));
+  fireEvent.click(screen.getByText('Edit'));
+  fireEvent.click(await screen.findByText('Department'));
+  await screen.findByText('Sales');
+  fireEvent.click(screen.getByText('Save field mapping'));
+  await screen.findByText('Mapping created.');
+  expect(writes).toHaveBeenCalledWith(mappingUrl, 'POST', { value: 'dept' });
+});
+
+it('edits a saved mapping manually and preserves the entered path', async () => {
+  const { writes } = setup(ConnectionViewType.CustomMapping);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Edit mapping Extra' })
+  );
+  await screen.findByText('old@example.test');
+  fireEvent.click(screen.getByText('Edit'));
+  fireEvent.click(await screen.findByText('Advanced'));
+  const field = await screen.findByDisplayValue(mapping.value);
+  const path = "$['data']['name']";
+  fireEvent.change(field, { target: { value: path } });
+  fireEvent.click(screen.getByText('Confirm'));
+  fireEvent.click(screen.getByText('Save field mapping'));
+  await screen.findByText('Mapping updated');
+  expect(writes).toHaveBeenCalledWith(mappingUrl, 'PATCH', { value: path });
+});
+
+it('keeps edits open when saving a mapping fails', async () => {
+  const { writes } = setup(ConnectionViewType.CustomMapping);
+  writes.mockRejectedValueOnce(new Error('Mapping unavailable'));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Edit mapping Extra' })
+  );
+  await screen.findByText('old@example.test');
+  fireEvent.click(screen.getByText('Save field mapping'));
+  await screen.findByText('Mapping unavailable');
+  expect(
+    screen.getByText('Save field mapping').closest('button')
+  ).toBeEnabled();
+  expect(screen.queryByText('Mapping updated')).toBeNull();
+});
+
+jest.mock('@apideck/wayfinder', () => ({
+  WayFinder: ({
+    onSelect,
+    defaultInput,
+    onClose,
+  }: {
+    onSelect: (path: string) => void;
+    defaultInput: string;
+    onClose: () => void;
+  }) => (
+    <div>
+      <button onClick={() => onSelect("$['data']['address']['city']")}>
+        {JSON.parse(defaultInput).data.address.city}
+      </button>
+      <button onClick={onClose}>Cancel selection</button>
+    </div>
+  ),
+}));
+
+it('previews the resource example and saves the path returned by WayFinder', async () => {
+  const { writes } = setup(ConnectionViewType.CustomMapping, { value: '' });
+  fireEvent.click(await screen.findByText('Map field'));
+  fireEvent.click(screen.getByText('Edit'));
+  fireEvent.click(await screen.findByText('Advanced'));
+  const open = await screen.findByRole('button', { name: 'Open WayFinder' });
+  await waitFor(() => expect(open).toBeEnabled());
+  fireEvent.click(open);
+  fireEvent.click(await screen.findByText('Cancel selection'));
+  expect(writes).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByText('Edit'));
+  fireEvent.click(await screen.findByText('Advanced'));
+  fireEvent.click(await screen.findByText('Open WayFinder'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Ghent' }));
+  await screen.findByText('address.city');
+  fireEvent.click(screen.getByText('Save field mapping'));
+  await screen.findByText('Mapping created.');
+  expect(writes).toHaveBeenCalledWith(mappingUrl, 'POST', {
+    value: "$['data']['address']['city']",
+  });
+});
+
+it('loads a saved custom field by its finder and previews its value', async () => {
+  setup(ConnectionViewType.CustomMapping, {
+    value: 'dept',
+    custom_field: true,
+  });
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Edit mapping Extra' })
+  );
+  await screen.findByText('Sales');
+  expect(screen.getByText('Custom field')).toBeInTheDocument();
 });
