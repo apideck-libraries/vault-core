@@ -463,13 +463,18 @@ export const ConnectionsProvider = ({
 
   const deleteConnection = async (connection: Connection) => {
     try {
-      await fetch(
+      const response = await fetch(
         `${unifyBaseUrl}/vault/connections/${connection.unified_api}/${connection.service_id}`,
         {
           method: 'DELETE',
           headers,
         }
       );
+      // Drain both success and error responses before notifying the host.
+      await response.text();
+      if (!response.ok) {
+        throw new Error(`Connection deletion failed (HTTP ${response.status})`);
+      }
 
       const updatedConnection: Connection = {
         ...connection,
