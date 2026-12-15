@@ -193,9 +193,13 @@ node --test scripts/release.test.mjs
 CI requires at least 90% global coverage for each of branches, functions,
 lines and statements across the library source. Jest uses Babel with a Node 18 target
 to keep optional chaining and nullish coalescing native during coverage.
-TypeScript 7 checks source and tests with `tsconfig.check.json`. TSDX still
-uses its bundled TypeScript 3.9 for builds and watch mode with
-`tsconfig.build.json`.
+TypeScript 7 checks source, stories and tests with `tsconfig.check.json`.
+Rollup builds the CommonJS and ES modules. TypeScript 7 writes declarations
+with `tsconfig.build.json`. Run `yarn start` to watch the library.
+
+Run `yarn storybook` for the interactive examples or `yarn build-storybook`
+for a static build. Supply a short-lived session token in the local Vault
+story controls. Keep session tokens out of source files.
 
 Run `yarn lint` for type-aware Oxlint checks, including React Hooks.
 Run `yarn format:write` to apply Oxfmt to source and tests.
@@ -204,6 +208,8 @@ Build the library before starting the example with `yarn --cwd example start`.
 The example imports the generated CSS. To inspect the tested build, run
 `node scripts/package.mjs <existing-output-directory>`. This writes
 `react-vault.tgz` and prints its integrity hash without publishing it.
+Run `node scripts/check-package.mjs <path-to-react-vault.tgz>` to verify
+the packed entry points, server rendering and TypeScript consumer.
 
 The release tests use Bash, OpenSSL and jq. They intercept staging, registry
 requests and downstream dispatch.

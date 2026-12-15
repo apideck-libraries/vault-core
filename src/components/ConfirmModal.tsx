@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 export interface Props extends React.HTMLAttributes<HTMLDivElement> {
   onClose: () => void;
   isOpen: boolean;
-  onConfirm: () => void | Promise<void>;
+  onConfirm: () => void;
   title?: string;
   description?: string;
   confirmButtonText?: string;
@@ -38,7 +38,7 @@ export function ConfirmModal({
   const handleConfirm = async () => {
     try {
       setIsLoading(true);
-      await onConfirm();
+      await Promise.resolve(onConfirm());
       if (mounted.current) onClose();
     } finally {
       if (mounted.current) setIsLoading(false);

@@ -1,6 +1,6 @@
 import '../src/styles/index.css';
 
-import { Meta, Story } from '@storybook/react';
+import type { Meta, StoryFn } from '@storybook/react-vite';
 import { ToastProvider } from '@apideck/components';
 import React from 'react';
 
@@ -29,7 +29,7 @@ const meta: Meta<TemplateArgs> = {
 };
 export default meta;
 
-const Template: Story<TemplateArgs> = ({ formFields }) => (
+const Template: StoryFn<TemplateArgs> = ({ formFields }) => (
   <ToastProvider>
     <div
       className="apideck"

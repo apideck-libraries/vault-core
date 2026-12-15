@@ -1,8 +1,25 @@
 {
-  "extends": "./tsconfig.build.json",
+  "include": ["src", "types"],
+  "exclude": ["tailwind.config.js"],
   "compilerOptions": {
-    // TSDX uses TypeScript 3.9 for builds. The standalone compiler understands package exports.
+    "module": "esnext",
+    "lib": ["dom", "esnext"],
+    "importHelpers": true,
+    "declaration": true,
+    "rootDir": "./src",
+    "strict": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "moduleResolution": "bundler",
-    "types": ["node"]
+    "types": ["node"],
+    "jsx": "react",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "noImplicitAny": false,
+    "target": "es2020"
   }
 }

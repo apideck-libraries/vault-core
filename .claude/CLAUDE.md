@@ -1,6 +1,6 @@
 # Vault Core
 
-React component library (`@apideck/react-vault`) for embedding Apideck Vault in React applications. Built with React 17, TypeScript, Tailwind CSS, and tsdx.
+React component library (`@apideck/react-vault`) for embedding Apideck Vault in React applications. Built with React 17, TypeScript, Tailwind CSS, and Rollup.
 
 ## Project Structure
 
@@ -30,9 +30,9 @@ Use specialized agents instead of exploring manually:
 
 ## Test Commands
 
-- **Unit tests**: `tsdx test` or `tsdx test <pattern>`
-- **Lint**: `tsdx lint`
-- **Build**: `tsdx build`
+- **Unit tests**: `yarn test` or `yarn test <pattern>`
+- **Lint**: `yarn lint`
+- **Build**: `yarn build`
 - **Storybook**: `yarn storybook`
 
 ## Commits

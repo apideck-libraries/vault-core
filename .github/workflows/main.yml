@@ -29,10 +29,17 @@ jobs:
       - run: yarn test --ci --coverage --maxWorkers=2
       - run: yarn build
       - run: yarn size
+      - run: |
+          yarn build-storybook -o "$RUNNER_TEMP/storybook"
+          test -s "$RUNNER_TEMP/storybook/iframe.html"
+          test -s "$RUNNER_TEMP/storybook/index.html"
+        env:
+          STORYBOOK_DISABLE_TELEMETRY: '1'
       - run: yarn --cwd example install --immutable
       - run: yarn --cwd example build
       - run: node --test scripts/release.test.mjs
       - run: node scripts/package.mjs "$RUNNER_TEMP"
+      - run: node scripts/check-package.mjs "$RUNNER_TEMP/react-vault.tgz"
       - if: github.event_name == 'release'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
