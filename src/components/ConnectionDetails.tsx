@@ -328,7 +328,6 @@ const ConnectionDetails = ({
         onClose={() => setSelectedConnection(null)}
         onDeny={async (resources: any) => {
           await denyConsent(selectedConnection, resources);
-          setSelectedConnection(null);
         }}
       />
     );

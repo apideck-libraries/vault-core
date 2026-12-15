@@ -32,7 +32,10 @@ const FieldMapping = ({
       setDeletingMappingId(id);
 
       const url = `${unifyBaseUrl}/vault/custom-mappings/${selectedConnection.unified_api}/${selectedConnection.service_id}/${id}`;
-      await fetch(url, { method: 'DELETE', headers });
+      const response = await fetch(url, { method: 'DELETE', headers });
+      await response.text();
+      if (!response.ok)
+        throw new Error(`Mapping removal failed (HTTP ${response.status})`);
       addToast({
         title: t('Mapping removed.'),
         type: 'success',
@@ -150,6 +153,9 @@ const FieldMapping = ({
                           {mapping?.value && mapping.consumer_id && (
                             <button
                               className="inline-flex items-center p-1.5 text-sm font-medium text-center text-gray-500 bg-gray-100 ring-1 ring-gray-300/60 rounded-lg hover:bg-gray-50 focus:ring-4 focus:outline-none focus:ring-gray-50"
+                              aria-label={t('Remove mapping {{name}}', {
+                                name: mapping.label || mapping.key,
+                              })}
                               onClick={() => deleteCustomMapping(mapping.id)}
                             >
                               {deletingMappingId === mapping.id ? (

@@ -146,6 +146,8 @@ const ConsentHistory = ({ connection, setCurrentView }: Props) => {
 
   const fetcher = async (url: string) => {
     const response = await fetch(url, { headers });
+    if (!response.ok)
+      throw new Error(`Consent history failed (HTTP ${response.status})`);
     return await response.json();
   };
 
@@ -410,7 +412,12 @@ const ConsentHistory = ({ connection, setCurrentView }: Props) => {
                                           {getScopeSummary(resourcesToShow)}
                                         </p>
                                         {isExpandable && (
-                                          <Disclosure.Button className="ml-1 text-gray-500 group-hover:text-gray-700">
+                                          <Disclosure.Button
+                                            aria-label={getScopeSummary(
+                                              resourcesToShow
+                                            )}
+                                            className="ml-1 text-gray-500 group-hover:text-gray-700"
+                                          >
                                             <svg
                                               xmlns="http://www.w3.org/2000/svg"
                                               className={`h-5 w-5 transition-transform ${

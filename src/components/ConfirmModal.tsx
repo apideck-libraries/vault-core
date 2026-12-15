@@ -1,5 +1,5 @@
 import { Dialog, Transition } from '@headlessui/react';
-import React, { Fragment, useState } from 'react';
+import React, { Fragment, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@apideck/components';
 import { useTranslation } from 'react-i18next';
@@ -26,13 +26,22 @@ export function ConfirmModal({
   const [isLoading, setIsLoading] = useState(false);
   const { t } = useTranslation();
 
+  // Successful consent actions can remove the whole dialog before they resolve.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const handleConfirm = async () => {
     try {
       setIsLoading(true);
       await onConfirm();
-      onClose();
+      if (mounted.current) onClose();
     } finally {
-      setIsLoading(false);
+      if (mounted.current) setIsLoading(false);
     }
   };
   return (
