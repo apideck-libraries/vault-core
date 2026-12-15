@@ -188,11 +188,16 @@ const AuthorizeButton = ({ connection, autoStartAuthorization }: Props) => {
     }
   };
 
-  // Auto start authorization if the connection is enabled and the autoStartAuthorization flag is true
+  // Only try on mount. A blocked popup resets loading immediately.
+  const initialAuthorization = useRef(
+    autoStartAuthorization && isAuthorizationEnabled
+      ? authorizeConnection
+      : null
+  );
   useEffect(() => {
-    if (autoStartAuthorization && isAuthorizationEnabled) {
-      authorizeConnection();
-    }
+    const start = initialAuthorization.current;
+    initialAuthorization.current = null;
+    start?.();
   }, []);
 
   if (connection?.service_id === 'google-drive') {

@@ -95,8 +95,7 @@ const ConnectionDetails = ({
   useEffect(() => {
     if (
       previousConnectionId &&
-      previousConnectionId !== selectedConnection.id &&
-      currentView !== null
+      previousConnectionId !== selectedConnection.id
     ) {
       setCurrentView(null);
     }
@@ -192,6 +191,10 @@ const ConnectionDetails = ({
       setCurrentView(ConnectionViewType.Settings);
     }
   }, [
+    enabled,
+    hasFormFields,
+    singleConnectionMode,
+    state,
     needsInput,
     initialView,
     resources,

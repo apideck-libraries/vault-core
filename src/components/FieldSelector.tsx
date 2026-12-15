@@ -207,7 +207,7 @@ const FieldSelector = ({
     }
 
     return (
-      <Menu.Item>
+      <Menu.Item key={finder ?? title}>
         {({ active }) => (
           <button
             type="button"

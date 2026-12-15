@@ -2,9 +2,11 @@ import { usePrevious, useToast } from '@apideck/components';
 import React, {
   ReactNode,
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
@@ -67,7 +69,6 @@ export const ConnectionsProvider = ({
   token,
   appId,
   consumerId,
-  isOpen,
   unifiedApi,
   serviceId,
   unifyBaseUrl,
@@ -121,9 +122,13 @@ export const ConnectionsProvider = ({
     { shouldRetryOnError: false }
   );
 
-  const connection = connectionDetails?.data
-    ? { ...selectedConnection, ...connectionDetails?.data }
-    : selectedConnection;
+  const connection = useMemo(
+    () =>
+      connectionDetails?.data
+        ? { ...selectedConnection, ...connectionDetails.data }
+        : selectedConnection,
+    [selectedConnection, connectionDetails]
+  );
 
   const prevConnection: any = usePrevious(connection);
 
@@ -136,43 +141,7 @@ export const ConnectionsProvider = ({
         service_id: serviceId,
       } as Connection);
     }
-  }, [singleConnectionMode]);
-
-  useEffect(() => {
-    // Enable connection if it's in singleConnectionMode and connection is not yet enabled/disabled
-    if (
-      unifiedApi?.length &&
-      serviceId?.length &&
-      prevConnection &&
-      !prevConnection?.hasOwnProperty('enabled') &&
-      connection?.hasOwnProperty('enabled') &&
-      !connection.enabled
-    ) {
-      updateConnection({
-        unifiedApi,
-        serviceId,
-        values: { enabled: true },
-        quiet: true,
-      });
-    }
-  }, [connection]);
-
-  useEffect(() => {
-    if (!connection) return;
-
-    const { configurable_resources, state, enabled } = connection;
-    const isReAuthorized = state === 'authorized' || state === 'callable';
-
-    if (
-      (configurable_resources || []).length > 0 &&
-      isReAuthorized &&
-      !resources.length &&
-      !isUpdating &&
-      enabled
-    ) {
-      getResourceConfig();
-    }
-  }, [connection]);
+  }, [singleConnectionMode, serviceId, unifiedApi]);
 
   // GH-148: emit onConnectionChange when a connection transitions INTO the
   // usable `callable` state. This lives in the provider (which does not unmount
@@ -195,7 +164,7 @@ export const ConnectionsProvider = ({
     if (!enteredCallable) return;
 
     onConnectionChange?.(connection);
-  }, [connection]);
+  }, [connection, prevConnection, onConnectionChange]);
 
   const denyConsent = async (
     connection: Connection,
@@ -355,111 +324,180 @@ export const ConnectionsProvider = ({
     }
   };
 
-  const updateConnection = async ({
-    unifiedApi,
-    serviceId,
-    values,
-    resource,
-    quiet,
-  }: {
-    unifiedApi: string;
-    serviceId: string;
-    values: any;
-    resource?: string;
-    quiet?: boolean;
-  }): Promise<Connection | null> => {
-    // The connection as currently rendered, BEFORE this update. Used below to
-    // decide whether the provider's callable-transition effect will emit.
-    const connectionBeforeUpdate = connection;
+  // Scope pending work to one selection, including a return to the same URL.
+  const selection = useRef<{ requestedConfigFor?: Connection }>({});
+  useEffect(() => {
+    setIsUpdating(false);
+    setResources((current) => (current.length ? [] : current));
+    return () => {
+      selection.current = {};
+    };
+  }, [detailsUrl]);
+
+  const getResourceConfig = useCallback(async () => {
+    const active = selection.current;
+    active.requestedConfigFor = connection;
+    const fetchConfig = async (resource: string) => {
+      const raw = await fetch(`${detailsUrl}/${resource}/config`, { headers });
+      const response = await raw.json();
+
+      if (response.error) return response;
+
+      return { resource, defaults: response?.data?.configuration };
+    };
+
+    const requests = (connection?.configurable_resources ?? []).map(
+      fetchConfig
+    );
+
     try {
       setIsUpdating(true);
-      let updateUrl = `${unifyBaseUrl}/vault/connections/${unifiedApi}/${serviceId}`;
-      if (resource) updateUrl = `${updateUrl}/${resource}/config`;
+      const responses: { resource: string; defaults: any }[] =
+        await Promise.all(requests);
+      if (selection.current !== active) return;
+      const errorResponse: any = responses.find((res: any) => res.error);
+      if (errorResponse) {
+        console.error('Failed to fetch resource config', errorResponse);
+        addToast({
+          title: 'Failed to fetch resource config',
+          description: `${errorResponse?.message} ${errorResponse?.detail?.error?.[0]?.message}`,
+          type: 'error',
+          autoClose: false,
+        });
+        setResources(responses);
+        return;
+      }
+      setResources(responses);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      if (selection.current === active) setIsUpdating(false);
+    }
+  }, [addToast, connection, detailsUrl, headers]);
 
-      const response = await fetch(updateUrl, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify(values),
-      });
-      const result = await response.json();
+  const updateConnection = useCallback(
+    async ({
+      unifiedApi,
+      serviceId,
+      values,
+      resource,
+      quiet,
+    }: {
+      unifiedApi: string;
+      serviceId: string;
+      values: any;
+      resource?: string;
+      quiet?: boolean;
+    }): Promise<Connection | null> => {
+      // The connection as currently rendered, BEFORE this update. Used below to
+      // decide whether the provider's callable-transition effect will emit.
+      const connectionBeforeUpdate = connection;
+      const active = selection.current;
+      try {
+        setIsUpdating(true);
+        let updateUrl = `${unifyBaseUrl}/vault/connections/${unifiedApi}/${serviceId}`;
+        if (resource) updateUrl = `${updateUrl}/${resource}/config`;
 
-      if (result?.data) {
-        // Mutate list view only if we are in NOT in single connection mode
-        if (!singleConnectionMode) {
-          const updatedList = {
+        const response = await fetch(updateUrl, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify(values),
+        });
+        const result = await response.json();
+
+        // A late response must not reselect the previous service.
+        if (singleConnectionMode && active !== selection.current) return null;
+        if (result?.data) {
+          // Mutate list view only if we are in NOT in single connection mode
+          if (!singleConnectionMode) {
+            const updatedList = {
+              ...data,
+              data: [
+                result.data,
+                ...data?.data?.filter(
+                  (con: Connection) => con.id !== result.data.id
+                ),
+              ],
+            };
+            mutate(`${unifyBaseUrl}/vault/connections`, updatedList, false);
+          }
+
+          // Update selected connection and mutate client cache
+          const updatedDetail = {
             ...data,
-            data: [
-              result.data,
-              ...data?.data?.filter(
-                (con: Connection) => con.id !== result.data.id
-              ),
-            ],
+            data: result.data,
           };
-          mutate(`${unifyBaseUrl}/vault/connections`, updatedList, false);
-        }
 
-        // Update selected connection and mutate client cache
-        const updatedDetail = {
-          ...data,
-          data: result.data,
-        };
+          mutate(updateUrl, updatedDetail, false);
+          setSelectedConnection({ ...selectedConnection, ...result.data });
 
-        mutate(updateUrl, updatedDetail, false);
-        setSelectedConnection({ ...selectedConnection, ...result.data });
+          if (resource) await getResourceConfig();
 
-        if (resource) await getResourceConfig();
+          if (!quiet) {
+            const message = values.hasOwnProperty('enabled')
+              ? `${result.data?.name} is ${
+                  values.enabled ? t('enabled') : t('disabled')
+                }`
+              : `${result.data?.name} ${t('settings are updated')}`;
 
-        if (!quiet) {
-          const message = values.hasOwnProperty('enabled')
-            ? `${result.data?.name} is ${
-                values.enabled ? t('enabled') : t('disabled')
-              }`
-            : `${result.data?.name} ${t('settings are updated')}`;
+            addToast({
+              title: message,
+              description: '',
+              type: 'success',
+              autoClose: true,
+            });
+          }
 
+          // The provider's callable-transition effect emits an entry into
+          // `callable` — but only when the connection was already selected at a
+          // non-callable state (so `prevConnection` carries it). Skip here in that
+          // case to avoid notifying the consumer twice; otherwise emit. The
+          // "otherwise" covers enabling a connection straight to `callable` from
+          // the list (it was never selected, so the effect can't see a prior
+          // non-callable render) as well as every non-callable / already-callable
+          // change (settings saved, enabled/disabled).
+          const effectWillEmit =
+            result.data?.state === 'callable' &&
+            connectionBeforeUpdate?.id === result.data?.id &&
+            connectionBeforeUpdate?.state !== 'callable';
+          if (!effectWillEmit) {
+            onConnectionChange?.(result.data);
+          }
+
+          return result.data;
+        } else {
           addToast({
-            title: message,
-            description: '',
-            type: 'success',
-            autoClose: true,
+            title: t('Updating failed'),
+            description: result.message,
+            type: 'error',
           });
         }
-
-        // The provider's callable-transition effect emits an entry into
-        // `callable` — but only when the connection was already selected at a
-        // non-callable state (so `prevConnection` carries it). Skip here in that
-        // case to avoid notifying the consumer twice; otherwise emit. The
-        // "otherwise" covers enabling a connection straight to `callable` from
-        // the list (it was never selected, so the effect can't see a prior
-        // non-callable render) as well as every non-callable / already-callable
-        // change (settings saved, enabled/disabled).
-        const effectWillEmit =
-          result.data?.state === 'callable' &&
-          connectionBeforeUpdate?.id === result.data?.id &&
-          connectionBeforeUpdate?.state !== 'callable';
-        if (!effectWillEmit) {
-          onConnectionChange?.(result.data);
-        }
-
-        return result.data;
-      } else {
+        return null;
+      } catch (error) {
         addToast({
           title: t('Updating failed'),
-          description: result.message,
+          description: (error as any)?.message,
           type: 'error',
         });
+        return null;
+      } finally {
+        if (selection.current === active) setIsUpdating(false);
       }
-      return null;
-    } catch (error) {
-      addToast({
-        title: t('Updating failed'),
-        description: (error as any)?.message,
-        type: 'error',
-      });
-      return null;
-    } finally {
-      setIsUpdating(false);
-    }
-  };
+    },
+    [
+      addToast,
+      connection,
+      data,
+      getResourceConfig,
+      headers,
+      mutate,
+      onConnectionChange,
+      selectedConnection,
+      singleConnectionMode,
+      t,
+      unifyBaseUrl,
+    ]
+  );
 
   const deleteConnection = async (connection: Connection) => {
     try {
@@ -514,19 +552,6 @@ export const ConnectionsProvider = ({
         type: 'error',
       });
     }
-  };
-
-  const fetchConfig = async (resource: string) => {
-    if (!selectedConnection) return;
-    const raw = await fetch(
-      `${unifyBaseUrl}/vault/connections/${selectedConnection.unified_api}/${selectedConnection.service_id}/${resource}/config`,
-      { headers }
-    );
-    const response = await raw.json();
-
-    if (response.error) return response;
-
-    return { resource, defaults: response?.data?.configuration };
   };
 
   const fetchCustomMapping = async (resource: string) => {
@@ -615,94 +640,71 @@ export const ConnectionsProvider = ({
     }
   };
 
-  const getResourceConfig = async () => {
-    const requests: any = [];
-    const resources = connection?.configurable_resources;
-
-    resources?.forEach((resource: any) => {
-      requests.push(fetchConfig(resource));
-    });
-
-    try {
-      setIsUpdating(true);
-      const responses: { resource: string; defaults: any }[] =
-        await Promise.all(requests);
-      const errorResponse: any = responses.find((res: any) => res.error);
-      if (errorResponse) {
-        console.error('Failed to fetch resource config', errorResponse);
-        addToast({
-          title: 'Failed to fetch resource config',
-          description: `${errorResponse?.message} ${errorResponse?.detail?.error?.[0]?.message}`,
-          type: 'error',
-          autoClose: false,
-        });
-        setResources(responses);
-        return;
-      }
-      setResources(responses);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setIsUpdating(false);
+  useEffect(() => {
+    // Enable connection if it's in singleConnectionMode and connection is not yet enabled/disabled
+    if (
+      unifiedApi?.length &&
+      serviceId?.length &&
+      connection?.service_id === serviceId &&
+      connection?.unified_api === unifiedApi &&
+      prevConnection &&
+      !prevConnection?.hasOwnProperty('enabled') &&
+      connection?.hasOwnProperty('enabled') &&
+      !connection.enabled
+    ) {
+      updateConnection({
+        unifiedApi,
+        serviceId,
+        values: { enabled: true },
+        quiet: true,
+      });
     }
-  };
+  }, [connection, prevConnection, serviceId, unifiedApi, updateConnection]);
 
   useEffect(() => {
-    if (!selectedConnection && resources?.length) {
-      setResources([]);
+    if (!connection?.enabled || isUpdating || resources.length) return;
+    if (connection.state !== 'authorized' && connection.state !== 'callable')
+      return;
+    // Loading and error state changes must not restart the same request.
+    if (
+      connection.configurable_resources?.length &&
+      selection.current.requestedConfigFor !== connection
+    ) {
+      getResourceConfig();
     }
-  }, [selectedConnection]);
+  }, [connection, detailsUrl, getResourceConfig, isUpdating, resources.length]);
 
-  const contextValue = useMemo(
-    () => ({
-      connections: data?.data?.sort((a: Connection, b: Connection) =>
-        a.name?.localeCompare(b.name)
-      ),
-      deleteConnection,
-      sessionExpired:
-        data?.status_code === 401 || connectionDetails?.status_code === 401,
-      detailsError: connectionDetails?.message || detailsError,
-      error: data?.message || error?.message,
-      isLoading: !error && !data,
-      isLoadingDetails: connection && !connection.id,
-      isUpdating,
-      resources,
-      selectedConnection: connection,
-      setSelectedConnection,
-      singleConnectionMode,
-      updateConnection,
-      headers,
-      token,
-      fetchResourceSchema,
-      fetchResourceExample,
-      fetchCustomFields,
-      fetchCustomMapping,
-      fetcher,
-      unifyBaseUrl,
-      embedOrigin,
-      connectionsUrl: `${unifyBaseUrl}/vault/connections`,
-      denyConsent,
-      revokeConsent,
-      grantConsent,
-    }),
-    [
-      isUpdating,
-      selectedConnection,
-      data,
-      connectionDetails,
-      isOpen,
-      resources,
-      token,
-      error,
-      detailsError,
-      fetchResourceSchema,
-      denyConsent,
-      revokeConsent,
-      grantConsent,
-      embedOrigin,
-      unifyBaseUrl,
-    ]
-  );
+  const contextValue = {
+    connections: data?.data?.sort((a: Connection, b: Connection) =>
+      a.name?.localeCompare(b.name)
+    ),
+    deleteConnection,
+    sessionExpired:
+      data?.status_code === 401 || connectionDetails?.status_code === 401,
+    detailsError: connectionDetails?.message || detailsError,
+    error: data?.message || error?.message,
+    isLoading: !error && !data,
+    isLoadingDetails: connection && !connection.id,
+    isUpdating,
+    resources,
+    selectedConnection: connection,
+    setSelectedConnection,
+    singleConnectionMode,
+    updateConnection,
+    headers,
+    token,
+    fetchResourceSchema,
+    fetchResourceExample,
+    fetchCustomFields,
+    fetchCustomMapping,
+    fetcher,
+    unifyBaseUrl,
+    embedOrigin,
+    connectionsUrl: `${unifyBaseUrl}/vault/connections`,
+    denyConsent,
+    revokeConsent,
+    grantConsent,
+  };
 
   return (
     <ConnectionsContext.Provider value={contextValue}>

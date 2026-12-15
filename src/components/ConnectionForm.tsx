@@ -47,7 +47,6 @@ const ConnectionForm = ({
   const { addToast } = useToast();
   const { session } = useSession();
   const { t } = useTranslation();
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [validationState, setValidationState] =
     useState<ValidationState>('idle');
 
@@ -92,14 +91,12 @@ const ConnectionForm = ({
 
         setValidationState(valid ? 'valid' : 'invalid');
       } else {
-        setIsSubmitting(true);
         setCurrentView(undefined);
         const updatedConnection = await updateConnection({
           unifiedApi: connection.unified_api,
           serviceId: connection.service_id,
           values: { settings: { ...values } },
         });
-        setIsSubmitting(false);
 
         if (!updatedConnection) {
           setCurrentView(ConnectionViewType.Settings);
@@ -293,7 +290,7 @@ const ConnectionForm = ({
               ? t('Trying to connect...')
               : t('Save')
           }
-          isLoading={validationState === 'validating' || isSubmitting}
+          isLoading={validationState === 'validating' || formik.isSubmitting}
           size="large"
           className="w-full"
           disabled={hasSingleDisabledField}

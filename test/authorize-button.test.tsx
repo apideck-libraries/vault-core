@@ -208,6 +208,24 @@ describe('Authorize button OAuth CSRF flow', () => {
     jest.restoreAllMocks();
   });
 
+  it('auto-starts only once when a blocked popup resets loading and Vault rerenders', async () => {
+    setupOAuthFetchMock(SERVICE_ID);
+    openSpy.mockReturnValue(null);
+    const vault = () => (
+      <Vault
+        token="token123"
+        open
+        unifiedApi={UNIFIED_API}
+        serviceId={SERVICE_ID}
+        autoStartAuthorization
+      />
+    );
+    const view = render(vault());
+    await waitFor(() => expect(openSpy).toHaveBeenCalledTimes(1));
+    view.rerender(vault());
+    expect(openSpy).toHaveBeenCalledTimes(1);
+  });
+
   const renderAndClickAuthorize = async (
     overrides: Record<string, any> = {}
   ) => {

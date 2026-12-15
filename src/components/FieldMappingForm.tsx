@@ -114,12 +114,7 @@ const FieldMappingForm = ({
       }
       buttonRef?.current?.focus();
     }
-  }, [
-    selectedMapping,
-    extractLastAttribute,
-    properties,
-    selectedCustomMapping.value,
-  ]);
+  }, [selectedMapping, customFields, properties, selectedCustomMapping]);
 
   const createCustomMapping = async () => {
     if (!selectedConnection || !selectedMapping) return;
@@ -198,13 +193,13 @@ const FieldMappingForm = ({
             <p className="text-sm text-gray-600 line-clamp-2">
               {selectedCustomMapping?.description || selectedCustomMapping?.key}
             </p>
-            <p className="flex items-baseline">
+            <div className="flex items-baseline">
               <div className="inline-flex items-center px-2 py-1 text-xs font-medium text-center text-gray-600 bg-gray-50 ring-1 ring-gray-200/70 rounded-lg">
                 {`${selectedCustomMapping.id.split('+')[0]} / ${
                   selectedCustomMapping.id.split('+')[1]
                 }`}
               </div>
-            </p>
+            </div>
           </div>
         </div>
         <div className="relative">
@@ -397,7 +392,7 @@ const OriginFieldCard = ({
             )}
           </div>
 
-          <p className="flex items-baseline">
+          <div className="flex items-baseline">
             <div className="inline-flex items-center px-2 py-1 text-xs font-medium text-center text-gray-600 bg-gray-50 ring-1 ring-gray-200/70 rounded-lg overflow-y-auto hide-scrollbar">
               {selectedCustomMapping.custom_field
                 ? t('Custom Field')
@@ -406,7 +401,7 @@ const OriginFieldCard = ({
                     responseDataPath
                   )}
             </div>
-          </p>
+          </div>
         </>
       ) : (
         <>
@@ -414,11 +409,11 @@ const OriginFieldCard = ({
             {t('Map a property to')}
             {` `}`${selectedCustomMapping?.label || selectedCustomMapping?.key}`
           </div>
-          <p className="flex items-baseline">
+          <div className="flex items-baseline">
             <div className="inline-flex items-center px-2 py-1 text-xs font-medium text-center text-gray-600 bg-gray-50 ring-1 ring-gray-200/70 rounded-lg">
               {t('None selected')}
             </div>
-          </p>
+          </div>
         </>
       )}
     </div>
