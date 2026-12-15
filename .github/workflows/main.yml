@@ -1,31 +1,40 @@
 name: CI
-on: [push]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: Build, lint, and test on Node ${{ matrix.node }}
-
+    # Same-repository branches already run on push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node: ['20.x']
-
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
-
-      - name: Use Node ${{ matrix.node }}
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: ${{ matrix.node }}
-
-      - name: Install deps and build (with cache)
-        uses: bahmutov/npm-install@v1
-
-      - name: Lint
-        run: yarn lint
-
-      - name: Test
-        run: yarn test --ci --coverage --maxWorkers=2
-
-      - name: Build
-        run: yarn build
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn lint
+      - run: yarn test --ci --coverage --maxWorkers=2
+      - run: yarn build
+      - run: yarn size
+      - run: yarn --cwd example install --immutable
+      - run: yarn --cwd example build
+      - run: node --test scripts/release.test.mjs
+      - run: node scripts/package.mjs "$RUNNER_TEMP"
+      - if: github.event_name == 'release'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: react-vault
+          path: ${{ runner.temp }}/react-vault.tgz
+          if-no-files-found: error
+          retention-days: 7

@@ -170,6 +170,59 @@ If you want to provide a custom logo on top of the modal, you can set the `logo`
 | showButtonLayout       | boolean                          | false    | false                     | Show button layout instead of dropdown menu in TopBar for connection actions                                                                                                                                                                                        |
 | autoStartAuthorization | boolean                          | false    | false                     | Automatically start the authorization process. Applies Works only in the single connection mode                                                                                                                                                                     |
 
-## Deploy
+## Development
 
-User `np` to publish to NPM (2FA required). After publishing of new version make sure to upgrade `@apideck/react-vault` package inside the `iframe-vault` project and deploy it.
+Use Node 24.22.3 and enable Corepack. The library and example each pin Yarn
+4.18.1 and have separate lockfiles. Both use `node_modules`. The library
+still supports Node 18 and later for consumers.
+
+```sh
+corepack enable
+yarn install --immutable
+yarn lint
+yarn test --ci --coverage --maxWorkers=2
+yarn build
+yarn size
+yarn --cwd example install --immutable
+yarn --cwd example build
+node --test scripts/release.test.mjs
+```
+
+Build the library before starting the example with `yarn --cwd example start`.
+The example imports the generated CSS. To inspect the tested build, run
+`node scripts/package.mjs <existing-output-directory>`. This writes
+`react-vault.tgz` and prints its integrity hash without publishing it.
+
+## Release to npm
+
+Publishing a stable GitHub Release starts [the release workflow](.github/workflows/release.yml).
+Draft releases, prereleases and tag pushes alone do not publish packages.
+
+### One-time setup
+
+1. Protect release tags and restrict the GitHub environments `npm` and
+   `iframe-vault` to release tags. Require approval before publication.
+2. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+   for `@apideck/react-vault`. Select GitHub Actions, owner `apideck-libraries`,
+   repository `vault-core`, workflow `release.yml` and environment `npm`.
+   Use GitHub-hosted runners. The publish job uses OIDC and needs no npm token.
+3. In the `iframe-vault` environment, set `IFRAME_VAULT_DISPATCH_TOKEN` to a
+   fine-grained token with Actions write access only to `apideck-io/iframe-vault`.
+
+### Publish a version
+
+1. Update `version` in the root `package.json` in a reviewed PR. Confirm the
+   version is new and greater than the current npm `latest` version.
+2. After merge, publish a GitHub Release with tag `vX.Y.Z` at the tip of
+   `main`. The tag must match the package version. The workflow checks the
+   commit, runs CI and uploads the verified tarball.
+3. Review the run and approve the `npm` environment. The publish job sends
+   that tarball to npm with provenance. Confirm the version and compare
+   `npm view @apideck/react-vault@X.Y.Z dist.integrity` with the build log.
+4. After publication, the workflow requests the downstream update. Check
+   `update-react-vault.yml` in `iframe-vault` for the result. If it requires
+   manual patch review, preserve the patch until the replacement passes the
+   browser checks. Review and deploy the downstream change separately.
+
+If dispatch fails after npm accepts the package, retry only the downstream
+job. If publication status is uncertain, check npm before any retry.
