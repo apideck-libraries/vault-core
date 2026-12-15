@@ -64,7 +64,16 @@ jobs:
             jq -e --arg version "${GITHUB_REF_NAME#v}" --arg integrity "$integrity" '
               .name == "@apideck/react-vault" and .version == $version and .dist.integrity == $integrity
             '
+      - name: Create a token for the iframe update
+        id: dispatch
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.IFRAME_VAULT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.IFRAME_VAULT_APP_PRIVATE_KEY }}
+          owner: apideck-io
+          repositories: iframe-vault
+          permission-actions: write
       - name: Request the downstream dependency update
         env:
-          GH_TOKEN: ${{ secrets.IFRAME_VAULT_DISPATCH_TOKEN }}
+          GH_TOKEN: ${{ steps.dispatch.outputs.token }}
         run: gh workflow run update-react-vault.yml --repo apideck-io/iframe-vault --ref main

@@ -198,6 +198,11 @@ requests and downstream dispatch.
 
 ## Release to npm
 
+This repository publishes `@apideck/react-vault`. Direct consumers upgrade
+that dependency. Vault JS and Vault React load the hosted iframe, so their
+users receive UI changes when the iframe deployment reaches production.
+An SDK-only UI change does not require new wrapper packages.
+
 Publishing a stable GitHub Release starts [the release workflow](.github/workflows/release.yml).
 Draft releases, prereleases and tag pushes alone do not publish packages.
 
@@ -211,8 +216,17 @@ Draft releases, prereleases and tag pushes alone do not publish packages.
    Allow only `npm stage publish`. Leave direct publication and dist-tag
    management unchecked. The GitHub-hosted runner uses OIDC without an npm token.
    Complete the first release within the validation window shown by npm.
-3. In the `iframe-vault` environment, set `IFRAME_VAULT_DISPATCH_TOKEN` to a
-   fine-grained token with Actions write access only to `apideck-io/iframe-vault`.
+3. Use the private **Apideck Vault Dispatch** app under `apideck-io`.
+   If you need to recreate it, disable webhooks and grant
+   only repository Actions read and write plus the required metadata access.
+   Install it only on `apideck-io/iframe-vault`. Actions write can trigger any
+   dispatchable workflow in that repository. Keep this app separate from CI bots.
+4. In the `iframe-vault` environment of `apideck-libraries/vault-core`, store
+   the client ID as `IFRAME_VAULT_APP_CLIENT_ID` and the PEM private key as
+   `IFRAME_VAULT_APP_PRIVATE_KEY`. To rotate the key, generate a new one,
+   replace the environment secret, verify authentication and revoke the old key.
+   The job requests a short-lived installation token after the registry check.
+   The token action revokes it at job completion.
 
 ### Publish a version
 
@@ -232,9 +246,18 @@ Draft releases, prereleases and tag pushes alone do not publish packages.
    The job checks the name, version and SHA-512 integrity of npm `latest`
    against the release tag and build artifact before it requests the update.
    Complete this step before the artifact expires after seven days.
-6. Check `update-react-vault.yml` in `iframe-vault` for the result. If it requires
-   manual patch review, preserve the patch until the replacement passes the
-   browser checks. Review and deploy the downstream change separately.
+6. Open the [downstream runs](https://github.com/apideck-io/iframe-vault/actions/workflows/update-react-vault.yml)
+   and confirm the requested run started. It resolves `latest` at run time.
+   Check the version in the resulting PR against the release. A local patch
+   stops the job before PR creation and requires a manual upgrade. Follow the
+   [iframe release guide](https://github.com/apideck-io/iframe-vault#release-vault-changes)
+   for patch review, browser checks and production verification.
+
+### Recover a release
+
+Compare `npm view @apideck/react-vault@latest version dist.integrity` with
+the release tag and the hash in the build log. A successful dispatch only
+confirms that GitHub accepted the request.
 
 If the registry still shows the previous version, wait for the new version and
 retry only the downstream job. If the hash differs, stop and investigate.
