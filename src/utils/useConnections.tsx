@@ -405,8 +405,6 @@ export const ConnectionsProvider = ({
         });
         const result = await response.json();
 
-        // A late response must not reselect the previous service.
-        if (singleConnectionMode && active !== selection.current) return null;
         if (result?.data) {
           // Mutate list view only if we are in NOT in single connection mode
           if (!singleConnectionMode) {
@@ -429,6 +427,12 @@ export const ConnectionsProvider = ({
           };
 
           mutate(updateUrl, updatedDetail, false);
+          // The server applied this change even if the host switched services.
+          // The selected connection effect cannot report the previous service.
+          if (singleConnectionMode && active !== selection.current) {
+            onConnectionChange?.(result.data);
+            return result.data;
+          }
           setSelectedConnection({ ...selectedConnection, ...result.data });
 
           if (resource) await getResourceConfig();

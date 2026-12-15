@@ -27,15 +27,18 @@ const Details = () => {
 const provider = (
   serviceId: string,
   unifiedApi = 'crm',
-  children = <Details />
+  children = <Details />,
+  onChange = jest.fn(),
+  cache = new Map()
 ) => (
-  <SWRConfig value={{ provider: () => new Map() }}>
+  <SWRConfig value={{ provider: () => cache }}>
     <ConnectionsProvider
       token="token"
       appId="app"
       consumerId="consumer"
       isOpen
       onClose={jest.fn()}
+      onConnectionChange={onChange}
       unifyBaseUrl="https://example.test"
       serviceId={serviceId}
       unifiedApi={unifiedApi}
@@ -123,7 +126,7 @@ it('keeps custom values and resolves new labels when multi-select options arrive
   expect(view.getByText('two')).toBeInTheDocument();
 });
 
-it('ignores a late auto-enable response after the service changes', async () => {
+it('reports a late auto-enable without reselecting the previous service', async () => {
   let finish: () => void;
   const pending = new Promise<void>((resolve) => {
     finish = resolve;
@@ -145,14 +148,23 @@ it('ignores a late auto-enable response after the service changes', async () => 
         };
     return new Response(JSON.stringify({ data }));
   });
-  const view = render(provider('one'));
+  const cache = new Map();
+  const onChange = jest.fn();
+  const renderService = (service: string) =>
+    provider(service, 'crm', <Details />, onChange, cache);
+  const view = render(renderService('one'));
   await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
-  view.rerender(provider('two'));
+  view.rerender(renderService('two'));
   await view.findByText('crm+two::idle');
   await act(async () => {
     finish();
   });
   await view.findByText('crm+two::idle');
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'crm+one', enabled: true })
+  );
+  expect(cache.get(base + '/crm/one').data.enabled).toBe(true);
 });
 
 it('restores a saved mapping when the custom fields arrive after mount', async () => {
