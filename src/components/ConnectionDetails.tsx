@@ -37,7 +37,18 @@ interface Props {
   autoStartAuthorization?: boolean;
 }
 
-const ConnectionDetails = ({
+const ConnectionDetails = (props: Props) => {
+  const { selectedConnection } = useConnections();
+  return selectedConnection ? (
+    <SelectedConnectionDetails
+      {...props}
+      selectedConnection={selectedConnection}
+    />
+  ) : null;
+};
+
+const SelectedConnectionDetails = ({
+  selectedConnection,
   onClose,
   onConnectionChange,
   settings,
@@ -46,11 +57,10 @@ const ConnectionDetails = ({
   showLanguageSwitch,
   showButtonLayout,
   autoStartAuthorization,
-}: Props) => {
+}: Props & { selectedConnection: Connection }) => {
   const [selectedResource, setSelectedResource] = useState<string | null>(null);
 
   const {
-    selectedConnection,
     setSelectedConnection,
     isUpdating,
     isLoadingDetails,
@@ -61,8 +71,6 @@ const ConnectionDetails = ({
 
   const { session } = useSession();
   const { t } = useTranslation();
-
-  if (!selectedConnection) return null;
 
   const applicableScopes = hasApplicableScopes(selectedConnection);
 
@@ -80,7 +88,9 @@ const ConnectionDetails = ({
   const hasFormFields =
     (form_fields?.filter((field) => !field.hidden)?.length ?? 0) > 0;
 
-  const [hasRequiredMappings, setHasRequiredMappings] = useState(false);
+  const hasRequiredMappings = selectedConnection.custom_mappings?.some(
+    (mapping) => mapping.required && !mapping.value
+  );
   const [currentView, setCurrentView] = useState<
     ConnectionViewType | null | undefined
   >(null);
@@ -204,16 +214,6 @@ const ConnectionDetails = ({
     showButtonLayout,
     previousState,
   ]);
-
-  useEffect(() => {
-    let hasRequiredMappings = false;
-    selectedConnection.custom_mappings?.forEach((mapping) => {
-      if (mapping.required && !mapping.value) {
-        hasRequiredMappings = true;
-      }
-    });
-    setHasRequiredMappings(hasRequiredMappings);
-  }, [selectedConnection]);
 
   const TopBarComponent = (props) => (
     <TopBar

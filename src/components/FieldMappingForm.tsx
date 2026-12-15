@@ -308,10 +308,10 @@ const OriginFieldCard = ({
                     selectedCustomMapping.custom_field
                   )
                 : selectedMapping
-                ? selectedMapping.title
-                : selectedCustomMapping?.custom_field
-                ? t('Select custom field')
-                : t('Select field')}
+                  ? selectedMapping.title
+                  : selectedCustomMapping?.custom_field
+                    ? t('Select custom field')
+                    : t('Select field')}
             </span>
             <div className="inline-flex items-center py-1 px-2.5 text-sm font-medium text-center text-gray-500 bg-gray-50 border border-gray-300/50 rounded-lg group-hover:bg-gray-100">
               <span className="text-gray-600 group-hover:text-gray-900 mr-1">

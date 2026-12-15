@@ -1,4 +1,4 @@
-import React, { ChangeEvent, useEffect, useRef, useState } from 'react';
+import React, { ChangeEvent, useMemo, useRef, useState } from 'react';
 
 import classNames from 'classnames';
 import Fuse from 'fuse.js';
@@ -18,12 +18,12 @@ const ConnectionsList = ({ connections, isLoading, type }: Props) => {
   const showSearch = !isLoading && connections?.length > 5;
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [list, setList] = useState<Connection[]>([]);
+
   const debouncedSearchTerm = useDebounce(searchTerm, 250);
   const searchInputRef: any = useRef();
   const { t } = useTranslation();
 
-  useEffect(() => {
+  const connectionsToShow = useMemo(() => {
     if (showSearch && debouncedSearchTerm) {
       const fuse = new Fuse(connections, {
         keys: ['name', 'unified_api'],
@@ -32,12 +32,10 @@ const ConnectionsList = ({ connections, isLoading, type }: Props) => {
       const results = fuse.search(debouncedSearchTerm);
       const connectionResults = results.map((result) => result.item);
 
-      setList(connectionResults);
+      return connectionResults;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearchTerm]);
-
-  const connectionsToShow = searchTerm.length ? list : connections;
+    return connections;
+  }, [debouncedSearchTerm, connections, showSearch]);
 
   return (
     <div

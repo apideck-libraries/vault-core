@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 export interface Props extends React.HTMLAttributes<HTMLDivElement> {
   onClose: () => void;
   isOpen: boolean;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
   title?: string;
   description?: string;
   confirmButtonText?: string;

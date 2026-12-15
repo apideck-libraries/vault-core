@@ -59,8 +59,6 @@ const ConnectionForm = ({
   }, {}) as Record<string, readonly string[]>;
   const filteredFormFields = formFields?.filter((field) => !field.hidden);
 
-  if (!filteredFormFields || !filteredFormFields.length) return null;
-
   const formik = useFormik({
     initialValues,
     enableReinitialize: true,
@@ -104,6 +102,8 @@ const ConnectionForm = ({
       }
     },
   });
+
+  if (!filteredFormFields?.length) return null;
 
   // If there is only one field and it is disabled, we can disable the save button as users needs to authorize first
   const hasSingleDisabledField =

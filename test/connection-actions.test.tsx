@@ -59,7 +59,7 @@ const Host = ({ url, buildUrlAtClick, onConnectionChange }: HostProps) => {
         onClick={() => {
           const finalUrl =
             buildUrlAtClick && url ? buildUrlAtClick(SERVICE_ID, url) : url;
-          handleRedirect(finalUrl, onConnectionChange);
+          void handleRedirect(finalUrl, onConnectionChange);
         }}
       >
         Trigger

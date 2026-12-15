@@ -1,0 +1,76 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "react",
+    "jest"
+  ],
+  "env": {
+    "browser": true,
+    "node": true,
+    "jest": true
+  },
+  "categories": {
+    "correctness": "off"
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "jest/valid-expect": [
+      "error",
+      {
+        "alwaysAwait": true
+      }
+    ],
+    "eslint/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "ignoreRestSiblings": true,
+        "caughtErrors": "none"
+      }
+    ],
+    "eslint/no-unsafe-optional-chaining": "error",
+    "eslint/no-unused-expressions": "error",
+    "eslint/no-unreachable": "error",
+    "eslint/no-dupe-keys": "error",
+    "eslint/no-fallthrough": "error",
+    "eslint/no-constant-condition": "error",
+    "eslint/no-redeclare": "error",
+    "eslint/no-undef": "error",
+    "eslint/no-cond-assign": "error",
+    "eslint/no-duplicate-imports": "error",
+    "eslint/eqeqeq": [
+      "error",
+      "smart"
+    ],
+    "react/jsx-key": "error",
+    "react/jsx-no-duplicate-props": "error",
+    "react/no-direct-mutation-state": "error",
+    "react/no-children-prop": "error",
+    "react/no-danger-with-children": "error",
+    "typescript/await-thenable": "error",
+    "typescript/no-misused-promises": [
+      "error",
+      {
+        "checksVoidReturn": false
+      }
+    ],
+    "typescript/no-duplicate-enum-values": "error",
+    "jest/no-disabled-tests": "error",
+    "jest/no-focused-tests": "error",
+    "jest/no-identical-title": "error",
+    "jest/valid-expect-in-promise": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "test/**/*.ts",
+        "test/**/*.tsx"
+      ],
+      "rules": {
+        "typescript/no-floating-promises": "error"
+      }
+    }
+  ]
+}

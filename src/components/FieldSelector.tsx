@@ -100,8 +100,7 @@ const FieldSelector = ({
       );
     }
     searchInputRef?.current?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearchTerm]);
+  }, [debouncedSearchTerm, properties]);
 
   const propsToShow = searchTerm.length ? list : properties;
 
@@ -119,13 +118,10 @@ const FieldSelector = ({
     } else {
       setProperties(propertiesProps);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [propertiesProps]);
+  }, [propertiesProps, responseDataPath]);
 
   useEffect(() => {
-    if (isCustomFieldMapping && mode !== 'custom') setMode('custom');
-    if (!isCustomFieldMapping && mode !== 'root') setMode('root');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setMode(isCustomFieldMapping ? 'custom' : 'root');
   }, [isCustomFieldMapping]);
 
   const renderMenuItem = ({

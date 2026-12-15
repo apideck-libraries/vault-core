@@ -24,6 +24,8 @@ jobs:
       - run: corepack enable
       - run: yarn install --immutable
       - run: yarn lint
+      - run: yarn format:check
+      - run: yarn type-check
       - run: yarn test --ci --coverage --maxWorkers=2
       - run: yarn build
       - run: yarn size

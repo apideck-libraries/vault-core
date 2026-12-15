@@ -353,3 +353,95 @@ it('loads a saved custom field by its finder and previews its value', async () =
   await screen.findByText('Sales');
   expect(screen.getByText('Custom field')).toBeInTheDocument();
 });
+
+function MappingRequest({ onResult }: { onResult: (data: unknown) => void }) {
+  const { selectedConnection, fetchCustomMapping } = useConnections();
+  return selectedConnection?.id ? (
+    <button
+      onClick={() => {
+        void fetchCustomMapping('contacts').then(onResult);
+      }}
+    >
+      Load mapping
+    </button>
+  ) : null;
+}
+it.each(['success', 'message', 'error', 'offline'])(
+  'handles custom mapping lookup (%s)',
+  async (scenario) => {
+    const onResult = jest.fn();
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const connection = {
+      id: 'crm+example',
+      service_id: 'example',
+      unified_api: 'crm',
+      enabled: true,
+    };
+    const configuration = [{ id: 'city', value: 'Ghent' }];
+    const error = scenario === 'message' ? { message: 'Denied' } : 'Denied';
+    const request = jest
+      .spyOn(window, 'fetch')
+      .mockImplementation(async (input) => {
+        if (input === list + '?api=crm') return json({ data: [connection] });
+        if (input === detail) return json({ data: connection });
+        if (input === detail + '/contacts/custom-mapping') {
+          if (scenario === 'offline') throw new Error('Offline');
+          return scenario === 'success'
+            ? json({ data: { configuration } })
+            : json({ error }, 403);
+        }
+        throw new Error('Unexpected request');
+      });
+    render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <ToastProvider>
+          <ConnectionsProvider
+            token="token"
+            appId="app"
+            consumerId="consumer"
+            isOpen
+            onClose={jest.fn()}
+            unifyBaseUrl="https://example.test"
+            unifiedApi="crm"
+            serviceId="example"
+          >
+            <MappingRequest onResult={onResult} />
+          </ConnectionsProvider>
+        </ToastProvider>
+      </SWRConfig>
+    );
+    fireEvent.click(await screen.findByText('Load mapping'));
+    await waitFor(() =>
+      expect(onResult).toHaveBeenCalledWith(
+        scenario === 'success'
+          ? { resource: 'contacts', defaults: configuration }
+          : scenario === 'offline'
+            ? undefined
+            : { error }
+      )
+    );
+    expect(request).toHaveBeenCalledWith(
+      detail + '/contacts/custom-mapping',
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer token' }),
+      })
+    );
+    expect(log).toHaveBeenCalledTimes(scenario === 'offline' ? 1 : 0);
+    if (scenario !== 'success')
+      await screen.findByText(scenario === 'offline' ? 'Offline' : 'Denied');
+  }
+);
+
+it('shows configuration errors returned by the resource endpoint', async () => {
+  const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const { loadConfig } = setup();
+  const failure = {
+    error: 'invalid',
+    message: 'Configuration unavailable.',
+    detail: { error: [{ message: 'Check permissions.' }] },
+  };
+  loadConfig.mockReturnValueOnce(json(failure, 403));
+  await screen.findByText('Configuration unavailable. Check permissions.');
+  expect(log).toHaveBeenCalledWith('Failed to fetch resource config', failure);
+  expect(loadConfig).toHaveBeenCalledTimes(1);
+});

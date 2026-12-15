@@ -59,15 +59,15 @@ it('loads config once per selection and follows changes to either single-connect
     const data = !service
       ? []
       : resource
-      ? { configuration: [] }
-      : {
-          id: api + '+' + service,
-          service_id: service,
-          unified_api: api,
-          state: 'callable',
-          enabled: true,
-          configurable_resources: [api + '-' + service],
-        };
+        ? { configuration: [] }
+        : {
+            id: api + '+' + service,
+            service_id: service,
+            unified_api: api,
+            state: 'callable',
+            enabled: true,
+            configurable_resources: [api + '-' + service],
+          };
     return new Response(JSON.stringify({ data }));
   });
   const view = render(provider('one'));
@@ -184,8 +184,8 @@ it('restores a saved mapping when the custom fields arrive after mount', async (
           },
         ]
       : String(input).includes('?')
-      ? []
-      : { id: 'crm+one', enabled: true };
+        ? []
+        : { id: 'crm+one', enabled: true };
     return new Response(JSON.stringify({ data }));
   });
   const view = render(
@@ -218,15 +218,15 @@ it('loads the new settings before a slow previous request completes and ignores 
     const data = url.includes('?')
       ? []
       : url.endsWith('/config')
-      ? { configuration: [] }
-      : {
-          id: 'crm+' + service,
-          service_id: service,
-          unified_api: 'crm',
-          state: 'authorized',
-          enabled: true,
-          configurable_resources: [service],
-        };
+        ? { configuration: [] }
+        : {
+            id: 'crm+' + service,
+            service_id: service,
+            unified_api: 'crm',
+            state: 'authorized',
+            enabled: true,
+            configurable_resources: [service],
+          };
     return new Response(JSON.stringify({ data }));
   });
   const view = render(provider('one'));

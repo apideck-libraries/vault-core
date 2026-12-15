@@ -21,9 +21,8 @@ interface Props {
 }
 
 const ResourceForm = ({ resource, closeForm }: Props) => {
-  const { resources, selectedConnection, updateConnection, isUpdating } =
-    useConnections();
-  const { session } = useSession();
+  const { resources, selectedConnection } = useConnections();
+
   if (!selectedConnection) return null;
   const { unified_api: unifiedApi, service_id: serviceId } = selectedConnection;
 
@@ -71,7 +70,31 @@ const ResourceForm = ({ resource, closeForm }: Props) => {
       </div>
     );
 
-  const sortedFormFields = formFields.sort(
+  return (
+    <ResourceFields
+      resource={resource}
+      closeForm={closeForm}
+      formFields={formFields}
+      unifiedApi={unifiedApi}
+      serviceId={serviceId}
+    />
+  );
+};
+
+const ResourceFields = ({
+  resource,
+  closeForm,
+  formFields,
+  unifiedApi,
+  serviceId,
+}: Props & {
+  formFields: FormField[];
+  unifiedApi: string;
+  serviceId: string;
+}) => {
+  const { updateConnection, isUpdating } = useConnections();
+  const { session } = useSession();
+  const sortedFormFields = [...formFields].sort(
     (a: any, b: any) => b.required - a.required
   );
 
@@ -118,7 +141,7 @@ const ResourceForm = ({ resource, closeForm }: Props) => {
         resource,
       });
       if (updatedConnection) {
-        closeForm && closeForm();
+        closeForm();
       }
     },
   });
@@ -126,7 +149,7 @@ const ResourceForm = ({ resource, closeForm }: Props) => {
   return (
     <form className="text-left fade-in" onSubmit={formik.handleSubmit}>
       <div className="bg-gray-50 -mx-5 md:-mx-6 px-5 md:px-6 py-5 border-t border-b border-gray-200 space-y-4 ">
-        {formFields?.map((field: FormField) => {
+        {sortedFormFields.map((field: FormField) => {
           const {
             id,
             label,

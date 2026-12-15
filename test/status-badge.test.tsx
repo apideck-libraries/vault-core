@@ -17,7 +17,7 @@ const baseConnection = (overrides: Partial<Connection>): Connection =>
     enabled: true,
     state: 'callable',
     ...overrides,
-  } as Connection);
+  }) as Connection;
 
 describe('StatusBadge', () => {
   afterEach(cleanup);

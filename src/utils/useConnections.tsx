@@ -43,6 +43,7 @@ interface ContextProps {
     resource?: string;
     quiet?: boolean;
   }) => Promise<Connection | null>;
+  fetchCustomMapping: (resource: string) => Promise<any>;
   fetchResourceSchema: (resource: string) => Promise<any>;
   fetchResourceExample: (resource: string) => Promise<any>;
   fetchCustomFields: (resource: string) => Promise<any>;
@@ -412,7 +413,7 @@ export const ConnectionsProvider = ({
               ...data,
               data: [
                 result.data,
-                ...data?.data?.filter(
+                ...(data?.data ?? []).filter(
                   (con: Connection) => con.id !== result.data.id
                 ),
               ],
@@ -535,7 +536,9 @@ export const ConnectionsProvider = ({
           ...data,
           data: [
             updatedConnection,
-            ...data.data?.filter((con: Connection) => con.id !== connection.id),
+            ...(data?.data ?? []).filter(
+              (con: Connection) => con.id !== connection.id
+            ),
           ],
         };
         mutate(listUrl, updatedData, false);
