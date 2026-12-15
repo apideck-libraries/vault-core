@@ -36,8 +36,29 @@ test('only a published stable release can stage the checked artifact and request
   assert.equal(update.steps[1].shell, 'bash');
   assert.equal(update.steps[1].if, undefined);
   assert.equal(update.steps[1]['continue-on-error'], undefined);
-  assert.equal(update.steps[2].if, undefined);
   assert.equal(update.if, undefined);
+});
+
+test('only the verified downstream job mints a scoped installation token', () => {
+  const { steps, permissions } = jobs['update-iframe-vault'];
+  assert.deepEqual(permissions, {});
+  assert.equal(steps.length, 4);
+  const [, , token, request] = steps;
+  assert.match(token.uses, /^actions\/create-github-app-token@[a-f0-9]{40}$/);
+  assert.equal(token.id, 'dispatch');
+  assert.deepEqual(token.with, {
+    'client-id': '${{ secrets.IFRAME_VAULT_APP_CLIENT_ID }}',
+    'private-key': '${{ secrets.IFRAME_VAULT_APP_PRIVATE_KEY }}',
+    owner: 'apideck-io',
+    repositories: 'iframe-vault',
+    'permission-actions': 'write',
+  });
+  assert.equal(token.if, undefined);
+  assert.equal(token['continue-on-error'], undefined);
+  assert.equal(request.if, undefined);
+  assert.deepEqual(request.env, {
+    GH_TOKEN: '${{ steps.dispatch.outputs.token }}',
+  });
 });
 
 test('the release guard checks the tag, manifest, commit and main', () => {

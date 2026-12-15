@@ -211,8 +211,16 @@ Draft releases, prereleases and tag pushes alone do not publish packages.
    Allow only `npm stage publish`. Leave direct publication and dist-tag
    management unchecked. The GitHub-hosted runner uses OIDC without an npm token.
    Complete the first release within the validation window shown by npm.
-3. In the `iframe-vault` environment, set `IFRAME_VAULT_DISPATCH_TOKEN` to a
-   fine-grained token with Actions write access only to `apideck-io/iframe-vault`.
+3. Register a private GitHub App under `apideck-io`. Disable webhooks and grant
+   only repository Actions read and write plus the required metadata access.
+   Install it only on `apideck-io/iframe-vault`. Actions write can trigger any
+   dispatchable workflow in that repository. Keep this app separate from CI bots.
+4. In the `iframe-vault` environment of `apideck-libraries/vault-core`, store
+   the client ID as `IFRAME_VAULT_APP_CLIENT_ID` and the PEM private key as
+   `IFRAME_VAULT_APP_PRIVATE_KEY`. To rotate the key, generate a new one,
+   replace the environment secret, verify authentication and revoke the old key.
+   The job requests a short-lived installation token after the registry check.
+   The token action revokes it at job completion.
 
 ### Publish a version
 
