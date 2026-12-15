@@ -13,8 +13,9 @@ const release = workflow('release');
 const { jobs } = release;
 const tag = 'v' + JSON.parse(readFileSync('package.json', 'utf8')).version;
 
-test('only a published stable release can stage the checked artifact and request an update', () => {
-  assert.deepEqual(release.on, { release: { types: ['published'] } });
+test('only a published stable release can stage the checked artifact', () => {
+  assert.deepEqual(release.on.release, { types: ['published'] });
+  assert.match(jobs['check-tag'].if, /^github.event_name == 'release' &&/);
   assert.match(jobs['check-tag'].if, /!github\.event\.release\.prerelease/);
   assert.equal(jobs.verify.needs, 'check-tag');
   assert.equal(jobs.verify.uses, './.github/workflows/main.yml');
@@ -31,6 +32,7 @@ test('only a published stable release can stage the checked artifact and request
   assert.equal(upload.with['if-no-files-found'], 'error');
   assert.equal(jobs['update-iframe-vault'].needs, 'stage');
   const update = jobs['update-iframe-vault'];
+  assert.equal(update.env.RELEASE_TAG, '${{ github.ref_name }}');
   assert.equal(update.environment, 'iframe-vault');
   assert.deepEqual(update.steps[0], download);
   assert.equal(update.steps[1].shell, 'bash');
@@ -157,7 +159,7 @@ test('dispatch requires npm latest to match the release tag and artifact', (t) =
         cwd,
         env: {
           PATH: process.env.PATH,
-          GITHUB_REF_NAME: tag,
+          RELEASE_TAG: tag,
           RESPONSE: response,
         },
       }
@@ -172,4 +174,106 @@ test('dispatch requires npm latest to match the release tag and artifact', (t) =
   ]) {
     assert.notEqual(check(response).status, 0);
   }
+});
+
+test('manual recovery only downloads the original artifact and runs the same guarded dispatch', () => {
+  const recover = jobs['recover-iframe-vault'];
+  assert.equal(
+    release.on.workflow_dispatch.inputs.release_run_id.required,
+    true
+  );
+  assert.equal(
+    recover.if,
+    "github.event_name == 'workflow_dispatch' && github.repository == 'apideck-libraries/vault-core' && github.ref == 'refs/heads/main'"
+  );
+  assert.equal(recover.environment, 'iframe-vault');
+  assert.deepEqual(recover.permissions, { actions: 'read', contents: 'read' });
+  const [validate, download, ...dispatch] = recover.steps;
+  assert.equal(validate.env.RUN_ID, '${{ inputs.release_run_id }}');
+  assert.equal(validate.shell, 'bash');
+  assert.equal(validate['continue-on-error'], undefined);
+  const [original, ...guarded] = jobs['update-iframe-vault'].steps;
+  assert.deepEqual(download, {
+    uses: original.uses,
+    with: {
+      ...original.with,
+      'github-token': '${{ github.token }}',
+      'run-id': validate.env.RUN_ID,
+    },
+  });
+  assert.deepEqual(dispatch, guarded);
+});
+
+test('recovery accepts a cancelled release but rejects unrelated runs and moved tags', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'vault-recovery-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const sha = 'a'.repeat(40);
+  const run = {
+    path: '.github/workflows/release.yml',
+    event: 'release',
+    status: 'completed',
+    conclusion: 'cancelled',
+    head_branch: tag,
+    head_sha: sha,
+  };
+  const published = { tag_name: tag, draft: false, prerelease: false };
+  const script = jobs['recover-iframe-vault'].steps[0].run;
+  const check = (runChanges = {}, releaseChanges = {}, id = '123') => {
+    const result = spawnSync(
+      'bash',
+      [
+        '-eo',
+        'pipefail',
+        '-c',
+        `
+      gh() {
+        case "$*" in
+          "api repos/org/repo/actions/runs/123") echo "$RUN" ;;
+          "api repos/org/repo/releases/tags/$EXPECTED") echo "$PUBLISHED" ;;
+          "api repos/org/repo/commits/refs/tags/$EXPECTED --jq .sha") echo "$SHA" ;;
+          *) return 1 ;;
+        esac
+      }
+      ${script}
+    `,
+      ],
+      {
+        cwd,
+        env: {
+          PATH: process.env.PATH,
+          GITHUB_REPOSITORY: 'org/repo',
+          GITHUB_ENV: 'env',
+          RUN_ID: id,
+          EXPECTED: tag,
+          SHA: sha,
+          RUN: JSON.stringify({ ...run, ...runChanges }),
+          PUBLISHED: JSON.stringify({ ...published, ...releaseChanges }),
+        },
+      }
+    );
+    return result.status;
+  };
+  assert.equal(check(), 0);
+  assert.equal(
+    readFileSync(join(cwd, 'env'), 'utf8'),
+    'RELEASE_TAG=' + tag + '\n'
+  );
+  for (const invalid of [
+    { event: 'push' },
+    { event: 'workflow_dispatch' },
+    { path: 'ci.yml' },
+    { status: 'queued' },
+    { head_branch: 'main' },
+    { head_sha: 'b'.repeat(40) },
+  ]) {
+    assert.notEqual(check(invalid), 0);
+  }
+  for (const invalid of [
+    { draft: true },
+    { prerelease: true },
+    { tag_name: 'other' },
+  ]) {
+    assert.notEqual(check({}, invalid), 0);
+  }
+  assert.notEqual(check({}, {}, '123/../456'), 0);
 });
