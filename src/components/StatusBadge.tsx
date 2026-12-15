@@ -44,7 +44,7 @@ const StatusBadge = ({
     if (state === 'invalid') return t('Invalid configuration');
     if (state === 'available') return t('Not connected');
     if (!enabled) return t('Disabled');
-    if (state === 'added') return t('Unauthorized');
+    if (state === 'added') return t('Not connected');
     if (state === 'authorized' && size === 'small') return t('Input required');
     if (state === 'authorized') return t('Needs configuration');
     if (state === 'callable') return t('Connected');
