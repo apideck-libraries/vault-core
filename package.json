@@ -32,7 +32,7 @@
     "@apideck/wayfinder": "^0.2.6",
     "formik": "^2.2.9",
     "fuse.js": "^6.5.3",
-    "i18next": "^23.7.18",
+    "i18next": "^26.3.4",
     "jwt-decode": "^3.1.2",
     "markdown-to-jsx": "^9.8.1",
     "react-i18next": "^14.0.1",
