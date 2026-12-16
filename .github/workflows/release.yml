@@ -51,17 +51,27 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: react-vault
-      - run: npm stage publish ./react-vault.tgz --access public --provenance --ignore-scripts
+      - name: Stage the package for npm approval
+        run: |
+          npm stage publish ./react-vault.tgz --access public --provenance --ignore-scripts
+          {
+            printf '### Approve React Vault %s on npm first\n\n' "$GITHUB_REF_NAME"
+            echo '1. Open **Staged Packages** in your [npm account](https://www.npmjs.com/) and verify the version and tarball against the build log.'
+            echo '2. Approve with 2FA. Check that npm **latest** matches the release version and SHA-512.'
+            echo '3. Approve **confirm-npm-publication** in this run. GitHub checks the package before requesting **iframe-vault** approval.'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-  update-iframe-vault:
+  confirm-npm-publication:
+    name: Confirm publication on npm after 2FA
     needs: stage
-    environment: iframe-vault
+    environment: confirm-npm-publication
     runs-on: ubuntu-latest
     permissions: {}
     env:
       RELEASE_TAG: ${{ github.ref_name }}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - &download-package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: react-vault
       - &verify-package
@@ -73,6 +83,18 @@ jobs:
             jq -e --arg version "${RELEASE_TAG#v}" --arg integrity "$integrity" '
               .name == "@apideck/react-vault" and .version == $version and .dist.integrity == $integrity
             '
+
+  update-iframe-vault:
+    name: Approve iframe-vault after npm publication
+    needs: confirm-npm-publication
+    environment: iframe-vault
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - *download-package
+      - *verify-package
       - &mint-token
         name: Create a token for the iframe update
         id: dispatch

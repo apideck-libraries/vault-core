@@ -226,10 +226,10 @@ Draft releases, prereleases and tag pushes alone do not publish packages.
 
 ### One-time setup
 
-1. Protect release tags. Restrict the `npm` environment to release tags.
+1. Protect release tags. Restrict `npm` and `confirm-npm-publication` to release tags.
    Allow release tags and the exact branch `main` in the `iframe-vault`
    environment. Only manual recovery needs the branch rule. Require a
-   reviewer for both environments. Check the workflow and ref before approval
+   reviewer for all three environments. Check the workflow and ref before approval
    because other workflows on an allowed ref can also request access.
 2. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
    for `@apideck/react-vault`. Select GitHub Actions, owner `apideck-libraries`,
@@ -262,12 +262,16 @@ Draft releases, prereleases and tag pushes alone do not publish packages.
 4. Open **Staged Packages** on npmjs.com. Check the version and tarball against
    the build log, then [approve with 2FA](https://docs.npmjs.com/staged-publishing/).
    This publishes the package. If you reject it, reject the pending
-   `iframe-vault` job too.
-5. After publication, approve the `iframe-vault` environment in the same run.
+   `confirm-npm-publication` job too.
+5. Check npm `latest` against the release version and SHA-512 in the build
+   log. Approve `confirm-npm-publication` in GitHub Actions only after they
+   match. The job checks the registry once. If you approved too early,
+   wait for publication and re-run only the failed confirmation job.
+6. After the check passes, approve the `iframe-vault` environment in the same run.
    The job checks the name, version and SHA-512 integrity of npm `latest`
    against the release tag and build artifact before it requests the update.
    Complete this step before the artifact expires after seven days.
-6. Open the [downstream runs](https://github.com/apideck-io/iframe-vault/actions/workflows/update-react-vault.yml)
+7. Open the [downstream runs](https://github.com/apideck-io/iframe-vault/actions/workflows/update-react-vault.yml)
    and confirm the requested run started. It resolves `latest` at run time.
    Check the version in the resulting PR against the release. A local patch
    stops the job before PR creation and requires a manual upgrade. Follow the

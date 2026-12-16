@@ -30,8 +30,14 @@ test('only a published stable release can stage the checked artifact', () => {
   const download = jobs.stage.steps.at(-2);
   assert.equal(upload.with.name, download.with.name);
   assert.equal(upload.with['if-no-files-found'], 'error');
-  assert.equal(jobs['update-iframe-vault'].needs, 'stage');
+  const confirm = jobs['confirm-npm-publication'];
+  assert.equal(confirm.needs, 'stage');
+  assert.equal(confirm.environment, 'confirm-npm-publication');
+  assert.deepEqual(confirm.permissions, {});
+  assert.equal(confirm.env.RELEASE_TAG, '${{ github.ref_name }}');
   const update = jobs['update-iframe-vault'];
+  assert.equal(update.needs, 'confirm-npm-publication');
+  assert.deepEqual(confirm.steps, update.steps.slice(0, 2));
   assert.equal(update.env.RELEASE_TAG, '${{ github.ref_name }}');
   assert.equal(update.environment, 'iframe-vault');
   assert.deepEqual(update.steps[0], download);
@@ -105,14 +111,20 @@ test('the release guard checks the tag, manifest, commit and main', () => {
     assert.equal(check(changes).status, 1);
 });
 
-test('staging and dispatch use the checked tarball and downstream workflow', () => {
+test('staging and dispatch use the checked tarball and downstream workflow', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'vault-stage-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const summary = join(cwd, 'summary');
   // Intercept the two external commands. No real credentials or CLI binaries.
   const intercept = (job, command) => {
     const script = jobs[job].steps.at(-1).run;
     const result = spawnSync(
       '/bin/bash',
       ['-e', '-c', `${command}() { echo "$@"; }\n${script}`],
-      { env: { PATH: '' }, encoding: 'utf8' }
+      {
+        env: { PATH: '', GITHUB_STEP_SUMMARY: summary, GITHUB_REF_NAME: tag },
+        encoding: 'utf8',
+      }
     );
     assert.equal(result.status, 0, result.stderr);
     return result.stdout.trim();
@@ -124,6 +136,12 @@ test('staging and dispatch use the checked tarball and downstream workflow', () 
   assert.equal(
     intercept('update-iframe-vault', 'gh'),
     'workflow run update-react-vault.yml --repo apideck-io/iframe-vault --ref main'
+  );
+  const instructions = readFileSync(summary, 'utf8');
+  assert.ok(instructions.includes(tag));
+  assert.match(
+    instructions,
+    /Staged Packages.*2FA.*latest.*confirm-npm-publication.*iframe-vault/s
   );
 });
 
