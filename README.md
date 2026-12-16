@@ -261,8 +261,11 @@ Draft releases, prereleases and tag pushes alone do not publish packages.
    It runs `npm stage publish` on the verified tarball with provenance.
 4. Open **Staged Packages** on npmjs.com. Check the version and tarball against
    the build log, then [approve with 2FA](https://docs.npmjs.com/staged-publishing/).
-   This publishes the package. If you reject it, reject the pending
-   `iframe-vault` job too.
+   This publishes the package. The workflow checks npm every 30 seconds for
+   up to 15 minutes. It requests `iframe-vault` approval only when the name,
+   version and SHA-512 match the verified package. If you reject the package,
+   cancel the waiting run. If the wait expires, confirm publication and
+   [retry only the iframe update](#retry-only-the-iframe-update). Do not stage again.
 5. After publication, approve the `iframe-vault` environment in the same run.
    The job checks the name, version and SHA-512 integrity of npm `latest`
    against the release tag and build artifact before it requests the update.
