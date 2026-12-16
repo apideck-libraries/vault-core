@@ -1,3 +1,4 @@
+import { getDisplayValue } from '../utils/getDisplayValue';
 import { Button, useToast } from '@apideck/components';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -114,16 +115,12 @@ const FieldMappingForm = ({
       }
       buttonRef?.current?.focus();
     }
-  }, [
-    selectedMapping,
-    extractLastAttribute,
-    properties,
-    selectedCustomMapping.value,
-  ]);
+  }, [selectedMapping, customFields, properties, selectedCustomMapping]);
 
   const createCustomMapping = async () => {
     if (!selectedConnection || !selectedMapping) return;
 
+    let saved = false;
     try {
       setIsLoading(true);
 
@@ -154,7 +151,7 @@ const FieldMappingForm = ({
             ) || [],
         };
         mutate(detailUrl, { data: updatedConnection }, { revalidate: false });
-        setSelectedCustomMapping(null);
+        saved = true;
       }
     } catch (error) {
       addToast({
@@ -165,6 +162,7 @@ const FieldMappingForm = ({
     } finally {
       setIsLoading(false);
     }
+    if (saved) setSelectedCustomMapping(null);
   };
 
   return (
@@ -198,13 +196,13 @@ const FieldMappingForm = ({
             <p className="text-sm text-gray-600 line-clamp-2">
               {selectedCustomMapping?.description || selectedCustomMapping?.key}
             </p>
-            <p className="flex items-baseline">
+            <div className="flex items-baseline">
               <div className="inline-flex items-center px-2 py-1 text-xs font-medium text-center text-gray-600 bg-gray-50 ring-1 ring-gray-200/70 rounded-lg">
                 {`${selectedCustomMapping.id.split('+')[0]} / ${
                   selectedCustomMapping.id.split('+')[1]
                 }`}
               </div>
-            </p>
+            </div>
           </div>
         </div>
         <div className="relative">
@@ -278,27 +276,6 @@ type OriginFieldCardProps = {
   responseDataPath?: string;
 };
 
-const getDisplayValue = (value: any) => {
-  if (value === undefined || value === null) return '';
-  if (typeof value === 'boolean') return value.toString();
-  if (Array.isArray(value)) {
-    if (value.length === 0) return '[]';
-    if (typeof value[0] === 'object') {
-      // Find first non-null value and create new object with just that key-value pair
-      const firstObj = value[0];
-      const nonNullKey = Object.entries(firstObj).find(
-        ([_, val]) => val !== null
-      )?.[0];
-      const result = nonNullKey
-        ? { [nonNullKey]: firstObj[nonNullKey] }
-        : firstObj;
-      return `[${JSON.stringify(result, null, 2)}]`;
-    }
-    return `[${value.slice(0, 2).join(', ')}${value.length > 2 ? '...' : ''}]`;
-  }
-  return value;
-};
-
 const OriginFieldCard = ({
   selectedConnection,
   selectedCustomMapping,
@@ -331,10 +308,10 @@ const OriginFieldCard = ({
                     selectedCustomMapping.custom_field
                   )
                 : selectedMapping
-                ? selectedMapping.title
-                : selectedCustomMapping?.custom_field
-                ? t('Select custom field')
-                : t('Select field')}
+                  ? selectedMapping.title
+                  : selectedCustomMapping?.custom_field
+                    ? t('Select custom field')
+                    : t('Select field')}
             </span>
             <div className="inline-flex items-center py-1 px-2.5 text-sm font-medium text-center text-gray-500 bg-gray-50 border border-gray-300/50 rounded-lg group-hover:bg-gray-100">
               <span className="text-gray-600 group-hover:text-gray-900 mr-1">
@@ -397,7 +374,7 @@ const OriginFieldCard = ({
             )}
           </div>
 
-          <p className="flex items-baseline">
+          <div className="flex items-baseline">
             <div className="inline-flex items-center px-2 py-1 text-xs font-medium text-center text-gray-600 bg-gray-50 ring-1 ring-gray-200/70 rounded-lg overflow-y-auto hide-scrollbar">
               {selectedCustomMapping.custom_field
                 ? t('Custom Field')
@@ -406,7 +383,7 @@ const OriginFieldCard = ({
                     responseDataPath
                   )}
             </div>
-          </p>
+          </div>
         </>
       ) : (
         <>
@@ -414,11 +391,11 @@ const OriginFieldCard = ({
             {t('Map a property to')}
             {` `}`${selectedCustomMapping?.label || selectedCustomMapping?.key}`
           </div>
-          <p className="flex items-baseline">
+          <div className="flex items-baseline">
             <div className="inline-flex items-center px-2 py-1 text-xs font-medium text-center text-gray-600 bg-gray-50 ring-1 ring-gray-200/70 rounded-lg">
               {t('None selected')}
             </div>
-          </p>
+          </div>
         </>
       )}
     </div>

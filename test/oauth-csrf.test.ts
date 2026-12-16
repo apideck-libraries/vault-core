@@ -36,6 +36,22 @@ describe('oauthCsrf utilities', () => {
       },
     };
 
+    it.each([
+      ['{"error":"Refused"}', 'Refused'],
+      ['{}', 'HTTP 503'],
+      ['not JSON', 'HTTP 503'],
+    ])(
+      'falls back to the error or HTTP status for %s',
+      async (body, message) => {
+        jest
+          .spyOn(window, 'fetch')
+          .mockResolvedValueOnce(
+            new Response(body, { status: 503, statusText: '' })
+          );
+        await expect(callConfirmEndpoint(baseParams)).rejects.toThrow(message);
+      }
+    );
+
     it('POSTs to {connectionsUrl}/{unifiedApi}/{serviceId}/confirm with confirm_token body and forwarded headers', async () => {
       const successResponse = {
         status_code: 200,

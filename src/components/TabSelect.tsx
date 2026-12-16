@@ -5,10 +5,10 @@ import classNames from 'classnames';
 import { useSession } from '../utils/useSession';
 
 interface Props {
-  tabs: Tab[];
+  tabs: TabItem[];
 }
 
-interface Tab {
+interface TabItem {
   name: string;
   count?: number;
   content: ReactNode;
@@ -22,7 +22,7 @@ const TabSelect = ({ tabs }: Props) => {
   return (
     <Tab.Group>
       <Tab.List>
-        {tabs.map((tab: Tab, i: number) => (
+        {tabs.map((tab: TabItem, i: number) => (
           <Tab key={i} as={Fragment}>
             {({ selected }) => (
               <div
@@ -33,8 +33,8 @@ const TabSelect = ({ tabs }: Props) => {
                         borderColor: theme.primary_color,
                       }
                     : theme?.primary_color
-                    ? { color: theme.primary_color }
-                    : {}
+                      ? { color: theme.primary_color }
+                      : {}
                 }
                 className={classNames(
                   selected
@@ -72,7 +72,7 @@ const TabSelect = ({ tabs }: Props) => {
         ))}
       </Tab.List>
       <Tab.Panels>
-        {tabs.map((tab: Tab, i: number) => (
+        {tabs.map((tab: TabItem, i: number) => (
           <Tab.Panel key={`tab-${i}`}>{tab.content}</Tab.Panel>
         ))}
       </Tab.Panels>

@@ -1,3 +1,4 @@
+import '../src/utils/i18n';
 import '@testing-library/jest-dom/extend-expect';
 import 'jest-location-mock';
 import 'whatwg-fetch';

@@ -1,3 +1,4 @@
+import { getDisplayValue } from '../utils/getDisplayValue';
 import { Button, TextInput, useDebounce } from '@apideck/components';
 import { WayFinder } from '@apideck/wayfinder';
 import { Dialog, Menu, Transition } from '@headlessui/react';
@@ -33,27 +34,6 @@ interface Props {
   selectedCustomMapping?: any;
   error?: string;
 }
-
-const getDisplayValue = (value: any) => {
-  if (value === undefined || value === null) return '';
-  if (typeof value === 'boolean') return value.toString();
-  if (Array.isArray(value)) {
-    if (value.length === 0) return '[]';
-    if (typeof value[0] === 'object') {
-      // Find first non-null value and create new object with just that key-value pair
-      const firstObj = value[0];
-      const nonNullKey = Object.entries(firstObj).find(
-        ([_, val]) => val !== null
-      )?.[0];
-      const result = nonNullKey
-        ? { [nonNullKey]: firstObj[nonNullKey] }
-        : firstObj;
-      return `[${JSON.stringify(result, null, 2)}]`;
-    }
-    return `[${value.slice(0, 2).join(', ')}${value.length > 2 ? '...' : ''}]`;
-  }
-  return value;
-};
 
 const FieldSelector = ({
   onSelect,
@@ -120,8 +100,7 @@ const FieldSelector = ({
       );
     }
     searchInputRef?.current?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearchTerm]);
+  }, [debouncedSearchTerm, properties]);
 
   const propsToShow = searchTerm.length ? list : properties;
 
@@ -139,13 +118,10 @@ const FieldSelector = ({
     } else {
       setProperties(propertiesProps);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [propertiesProps]);
+  }, [propertiesProps, responseDataPath]);
 
   useEffect(() => {
-    if (isCustomFieldMapping && mode !== 'custom') setMode('custom');
-    if (!isCustomFieldMapping && mode !== 'root') setMode('root');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setMode(isCustomFieldMapping ? 'custom' : 'root');
   }, [isCustomFieldMapping]);
 
   const renderMenuItem = ({
@@ -207,7 +183,7 @@ const FieldSelector = ({
     }
 
     return (
-      <Menu.Item>
+      <Menu.Item key={finder ?? title}>
         {({ active }) => (
           <button
             type="button"

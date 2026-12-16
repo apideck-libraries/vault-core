@@ -180,6 +180,8 @@ still supports Node 18 and later for consumers.
 corepack enable
 yarn install --immutable
 yarn lint
+yarn format:check
+yarn type-check
 yarn test --ci --coverage --maxWorkers=2
 yarn build
 yarn size
@@ -188,10 +190,26 @@ yarn --cwd example build
 node --test scripts/release.test.mjs
 ```
 
+CI requires at least 90% global coverage for each of branches, functions,
+lines and statements across the library source. Jest uses Babel with a Node 18 target
+to keep optional chaining and nullish coalescing native during coverage.
+TypeScript 7 checks source, stories and tests with `tsconfig.check.json`.
+Rollup builds the CommonJS and ES modules. TypeScript 7 writes declarations
+with `tsconfig.build.json`. Run `yarn start` to watch the library.
+
+Run `yarn storybook` for the interactive examples or `yarn build-storybook`
+for a static build. Supply a short-lived session token in the local Vault
+story controls. Keep session tokens out of source files.
+
+Run `yarn lint` for type-aware Oxlint checks, including React Hooks.
+Run `yarn format:write` to apply Oxfmt to source and tests.
+
 Build the library before starting the example with `yarn --cwd example start`.
 The example imports the generated CSS. To inspect the tested build, run
 `node scripts/package.mjs <existing-output-directory>`. This writes
 `react-vault.tgz` and prints its integrity hash without publishing it.
+Run `node scripts/check-package.mjs <path-to-react-vault.tgz>` to verify
+the packed entry points, server rendering and TypeScript consumer.
 
 The release tests use Bash, OpenSSL and jq. They intercept staging, registry
 requests and downstream dispatch.

@@ -17,7 +17,7 @@ const baseConnection = (overrides: Partial<Connection>): Connection =>
     enabled: true,
     state: 'callable',
     ...overrides,
-  } as Connection);
+  }) as Connection;
 
 describe('StatusBadge', () => {
   afterEach(cleanup);
@@ -298,4 +298,30 @@ describe('StatusBadge', () => {
       );
     });
   });
+});
+
+it.each([
+  ['revoked', 'Permission revoked'],
+  ['requires_reconsent', 'New permissions required'],
+])('shows %s consent before connection status', (state, label) => {
+  const connection = baseConnection({
+    consent_state: state as ConsentState,
+    application_data_scopes: {
+      enabled: true,
+      updatedAt: '2026-01-01',
+      resources: { contacts: { name: { read: false, write: true } } },
+    },
+  } as Partial<Connection>);
+  const { getByTestId } = render(<StatusBadge connection={connection} />);
+  expect(getByTestId('status-badge')).toHaveTextContent(label);
+  expect(getByTestId('status-badge')).toHaveClass('bg-red-100');
+});
+it('indicates an available integration that still needs setup', () => {
+  const connection = baseConnection({
+    state: 'available',
+    integration_state: 'needs_configuration',
+  });
+  const { getByTestId } = render(<StatusBadge connection={connection} />);
+  expect(getByTestId('status-badge')).toHaveTextContent('Needs configuration');
+  expect(getByTestId('status-badge')).toHaveClass('bg-red-100');
 });

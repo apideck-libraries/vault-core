@@ -38,7 +38,7 @@ describe('Vault - Single connection', () => {
     expect(screen.queryByText('Available')).not.toBeInTheDocument();
   });
 
-  it('should should show the connector details', async () => {
+  it('should show the connector details', async () => {
     let screen: any;
     await act(async () => {
       screen = render(
@@ -52,14 +52,14 @@ describe('Vault - Single connection', () => {
       );
     });
 
-    waitFor(() => {
+    await waitFor(() => {
       expect(
-        screen.getByTestId('details-crm+activecampaign')
-      ).not.toBeInTheDocument();
+        screen.getByRole('heading', { name: 'ActiveCampaign' })
+      ).toBeInTheDocument();
     });
   });
 
-  it('should should show the status of the connection', async () => {
+  it('should show the status of the connection', async () => {
     let screen: any;
     await act(async () => {
       screen = render(
@@ -73,8 +73,10 @@ describe('Vault - Single connection', () => {
       );
     });
 
-    waitFor(() => {
-      expect(screen.getByTestId('status-badge')).toHaveTextContent('Connected');
+    await waitFor(() => {
+      expect(screen.getByTestId('status-badge')).toHaveTextContent(
+        'Needs configuration'
+      );
     });
   });
 });

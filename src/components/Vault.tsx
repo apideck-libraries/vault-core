@@ -1,4 +1,11 @@
-import React, { ReactElement, forwardRef, useEffect, useState } from 'react';
+import React, {
+  ReactElement,
+  forwardRef,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { ToastProvider } from '@apideck/components';
 import jwtDecode from 'jwt-decode';
@@ -143,20 +150,29 @@ export const Vault = forwardRef<HTMLElement, Props>(function Vault(
   const [session, setSession] = useState<Session>({});
   const { i18n } = useTranslation();
 
-  const onCloseModal = () => {
+  const onCloseModal = useCallback(() => {
     if (isOpen) {
       setIsOpen(false);
       if (onClose) onClose();
     }
-  };
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (locale !== i18n.language) {
       i18n.changeLanguage(locale);
     }
-  }, [locale]);
+  }, [locale, i18n]);
+
+  // A local dismiss or trigger click must survive unrelated parent renders.
+  const lastInputs = useRef<{ open: boolean; token?: string } | null>(null);
 
   useEffect(() => {
+    if (
+      lastInputs.current?.open === open &&
+      lastInputs.current?.token === token
+    )
+      return;
+    lastInputs.current = { open, token };
     if (open && !token) {
       console.error(NO_TOKEN_MESSAGE);
       return;
@@ -168,7 +184,7 @@ export const Vault = forwardRef<HTMLElement, Props>(function Vault(
     if (!open && isOpen) {
       onCloseModal();
     }
-  }, [open, token]);
+  }, [open, token, isOpen, onCloseModal]);
 
   useEffect(() => {
     if (token?.length) {

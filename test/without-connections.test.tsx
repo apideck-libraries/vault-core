@@ -70,7 +70,9 @@ describe('Vault - With no connections added yet', () => {
       expect(screen.getByTestId('lead+copper')).toBeInTheDocument();
     });
 
-    expect(screen.queryByText('ActiveCampaign')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryAllByText('ActiveCampaign')).toHaveLength(0)
+    );
 
     // Search for ActiveCampaign
     fireEvent.change(searchInput, { target: { value: 'active' } });
@@ -80,6 +82,8 @@ describe('Vault - With no connections added yet', () => {
       expect(screen.getByTestId('lead+activecampaign')).toBeInTheDocument();
     });
 
-    expect(screen.queryByText('Copper')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryAllByText('Copper')).toHaveLength(0)
+    );
   });
 });

@@ -18,6 +18,23 @@ describe('Vault - Modal close affordances', () => {
   beforeEach(() => fetchMock(NO_ADDED_CONNECTIONS_RESPONSE));
   beforeEach(() => setupIntersectionObserverMock());
 
+  it('keeps a dismissed modal closed until open changes and uses the latest callback', async () => {
+    const first = jest.fn();
+    const latest = jest.fn();
+    const view = render(<Vault token="token123" open onClose={first} />);
+    view.rerender(<Vault token="token123" open onClose={latest} />);
+    fireEvent.click(await view.findByTestId('modal-close'));
+    view.rerender(<Vault token="token123" open onClose={jest.fn()} />);
+    expect(view.queryByTestId('modal-close')).toBeNull();
+    expect(first).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledTimes(1);
+    view.rerender(<Vault token="token123" open={false} onClose={latest} />);
+    view.rerender(<Vault token="token123" open onClose={latest} />);
+    expect(await view.findByTestId('modal-close')).toBeInTheDocument();
+    view.rerender(<Vault token="token123" open={false} onClose={latest} />);
+    expect(latest).toHaveBeenCalledTimes(2);
+  });
+
   it('renders a persistent backdrop close button', async () => {
     let screen: any;
     await act(async () => {
@@ -68,7 +85,9 @@ describe('Vault - Modal close affordances', () => {
       render(
         <Modal isOpen onClose={onCloseVault}>
           <Dialog open onClose={onCloseNested}>
-            <Dialog.Panel>Nested dialog</Dialog.Panel>
+            <Dialog.Panel>
+              <button type="button">Close nested dialog</button>
+            </Dialog.Panel>
           </Dialog>
         </Modal>
       );

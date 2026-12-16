@@ -62,45 +62,27 @@ const SearchSelect = ({
     session: { theme: vaultTheme },
   } = useSession();
 
-  const findMatchingOption = (val: string) =>
-    options.find((option) => option.value === val);
-
-  const createNewOptionType = (val: string): OptionType => ({
-    label: val,
-    value: val,
-  });
-
-  const findOrCreateOption = (val: string): OptionType =>
-    findMatchingOption(val) ?? createNewOptionType(val);
-
-  // If the value is not in the options list, add it as a custom option
-  // It handles both single and multi-select cases
-  const addCustomOptionIfNeeded = (
-    updatedValues: OptionType | OptionType[] | undefined,
-    value: string | string[] | readonly string[] | undefined
-  ): OptionType | OptionType[] | undefined => {
-    if (!value || !updatedValues) return updatedValues;
-
-    if (Array.isArray(value)) {
-      return value.map((v) => findOrCreateOption(v));
-    } else if (typeof value === 'string') {
-      return findOrCreateOption(value);
-    } else {
-      return updatedValues;
-    }
-  };
-
   useEffect(() => {
     if (!value) return;
+
+    const findOrCreateOption = (val: string): OptionType =>
+      options.find((option) => option.value === val) ?? {
+        label: val,
+        value: val,
+      };
 
     let option = rest.isMulti
       ? options?.filter((option: OptionType) => value?.includes(option.value))
       : options?.find((option: OptionType) => option.value === value);
 
     if (isCreatable) {
-      option = rest.isMulti
-        ? addCustomOptionIfNeeded(option, value)
-        : ({ label: value, value } as OptionType);
+      if (!rest.isMulti) {
+        option = { label: value, value } as OptionType;
+      } else if (typeof value === 'string') {
+        option = findOrCreateOption(value);
+      } else {
+        option = Array.from(value, findOrCreateOption);
+      }
     }
 
     if (option) setSelectedOption(option);

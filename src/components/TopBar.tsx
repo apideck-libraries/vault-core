@@ -380,6 +380,7 @@ const TopBar = ({
       (!singleConnectionMode || hideOptions) ? (
         <button
           className="inline-flex mt-3 items-center justify-center w-10 h-10 text-gray-900 transition-all duration-200 rounded-full hover:bg-gray-100 focus:outline-none"
+          aria-label={t('Back')}
           onClick={onBack}
         >
           <svg
