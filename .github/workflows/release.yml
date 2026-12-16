@@ -57,20 +57,18 @@ jobs:
           {
             printf '### Approve React Vault %s on npm first\n\n' "$GITHUB_REF_NAME"
             echo '1. Open **Staged Packages** in your [npm account](https://www.npmjs.com/) and verify the version and tarball against the build log.'
-            echo '2. Approve with 2FA. The next job waits up to 15 minutes for npm **latest** to match the release version and SHA-512.'
-            echo '3. Only then approve the **iframe-vault** environment in GitHub Actions.'
-            echo 'If the wait expires, follow **Retry only the iframe update** in the README after publication. Do not stage again.'
+            echo '2. Approve with 2FA. Check that npm **latest** matches the release version and SHA-512.'
+            echo '3. Approve **confirm-npm-publication** in this run. GitHub checks the package before requesting **iframe-vault** approval.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-  wait-for-npm:
-    name: Approve on npm with 2FA — waiting for publication
+  confirm-npm-publication:
+    name: Confirm publication on npm after 2FA
     needs: stage
-    timeout-minutes: 15
+    environment: confirm-npm-publication
     runs-on: ubuntu-latest
     permissions: {}
     env:
       RELEASE_TAG: ${{ github.ref_name }}
-      WAIT_FOR_NPM: 'true'
     steps:
       - &download-package
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -81,21 +79,14 @@ jobs:
         shell: bash
         run: |
           integrity="sha512-$(openssl dgst -sha512 -binary react-vault.tgz | openssl base64 -A)"
-          matches_release() {
-            curl --fail --silent --show-error --max-time 10 https://registry.npmjs.org/@apideck%2freact-vault/latest |
-              jq -e --arg version "${RELEASE_TAG#v}" --arg integrity "$integrity" '
-                .name == "@apideck/react-vault" and .version == $version and .dist.integrity == $integrity
-              '
-          }
-          until matches_release; do
-            [[ "${WAIT_FOR_NPM:-}" == true ]] || exit 1
-            echo "Waiting for npm latest to match $RELEASE_TAG and its SHA-512. Check Staged Packages on npm."
-            sleep 30
-          done
+          curl --fail --silent --show-error https://registry.npmjs.org/@apideck%2freact-vault/latest |
+            jq -e --arg version "${RELEASE_TAG#v}" --arg integrity "$integrity" '
+              .name == "@apideck/react-vault" and .version == $version and .dist.integrity == $integrity
+            '
 
   update-iframe-vault:
     name: Approve iframe-vault after npm publication
-    needs: wait-for-npm
+    needs: confirm-npm-publication
     environment: iframe-vault
     runs-on: ubuntu-latest
     permissions: {}

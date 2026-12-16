@@ -30,17 +30,14 @@ test('only a published stable release can stage the checked artifact', () => {
   const download = jobs.stage.steps.at(-2);
   assert.equal(upload.with.name, download.with.name);
   assert.equal(upload.with['if-no-files-found'], 'error');
-  const wait = jobs['wait-for-npm'];
-  assert.equal(wait.needs, 'stage');
-  assert.equal(wait['timeout-minutes'], 15);
-  assert.equal(wait.environment, undefined);
-  assert.deepEqual(wait.permissions, {});
-  assert.equal(wait.env.WAIT_FOR_NPM, 'true');
-  assert.equal(wait.env.RELEASE_TAG, '${{ github.ref_name }}');
+  const confirm = jobs['confirm-npm-publication'];
+  assert.equal(confirm.needs, 'stage');
+  assert.equal(confirm.environment, 'confirm-npm-publication');
+  assert.deepEqual(confirm.permissions, {});
+  assert.equal(confirm.env.RELEASE_TAG, '${{ github.ref_name }}');
   const update = jobs['update-iframe-vault'];
-  assert.equal(update.needs, 'wait-for-npm');
-  assert.deepEqual(wait.steps, update.steps.slice(0, 2));
-  assert.equal(update.env.WAIT_FOR_NPM, undefined);
+  assert.equal(update.needs, 'confirm-npm-publication');
+  assert.deepEqual(confirm.steps, update.steps.slice(0, 2));
   assert.equal(update.env.RELEASE_TAG, '${{ github.ref_name }}');
   assert.equal(update.environment, 'iframe-vault');
   assert.deepEqual(update.steps[0], download);
@@ -142,7 +139,10 @@ test('staging and dispatch use the checked tarball and downstream workflow', (t)
   );
   const instructions = readFileSync(summary, 'utf8');
   assert.ok(instructions.includes(tag));
-  assert.match(instructions, /Staged Packages.*2FA.*latest.*iframe-vault/s);
+  assert.match(
+    instructions,
+    /Staged Packages.*2FA.*latest.*confirm-npm-publication.*iframe-vault/s
+  );
 });
 
 test('dispatch requires npm latest to match the release tag and artifact', (t) => {
@@ -157,7 +157,7 @@ test('dispatch requires npm latest to match the release tag and artifact', (t) =
     dist: { integrity },
   };
   const guard = jobs['update-iframe-vault'].steps[1].run;
-  const check = (response, wait = false) =>
+  const check = (response) =>
     spawnSync(
       'bash',
       [
@@ -166,15 +166,9 @@ test('dispatch requires npm latest to match the release tag and artifact', (t) =
         '-c',
         `
     curl() {
-      [[ "$4 $5 $6" == '--max-time 10 https://registry.npmjs.org/@apideck%2freact-vault/latest' ]] || return 1
+      [[ "$4" == 'https://registry.npmjs.org/@apideck%2freact-vault/latest' ]] || return 1
       [[ -n "$RESPONSE" ]] || return 22
       echo "$RESPONSE"
-    }
-    sleep() {
-      [[ "$1" == 30 && -n "$NEXT_RESPONSE" ]] || exit 2
-      echo retry
-      RESPONSE=$NEXT_RESPONSE
-      NEXT_RESPONSE=''
     }
     ${guard}
   `,
@@ -185,11 +179,7 @@ test('dispatch requires npm latest to match the release tag and artifact', (t) =
           PATH: process.env.PATH,
           RELEASE_TAG: tag,
           RESPONSE: response,
-          WAIT_FOR_NPM: wait ? jobs['wait-for-npm'].env.WAIT_FOR_NPM : '',
-          NEXT_RESPONSE: wait ? JSON.stringify(latest) : '',
         },
-        timeout: 3000,
-        encoding: 'utf8',
       }
     );
   assert.equal(check(JSON.stringify(latest)).status, 0);
@@ -200,10 +190,7 @@ test('dispatch requires npm latest to match the release tag and artifact', (t) =
     JSON.stringify({ ...latest, version: '0.0.0' }),
     JSON.stringify({ ...latest, dist: { integrity: 'wrong' } }),
   ]) {
-    assert.equal(check(response).status, 1);
-    const pending = check(response, true);
-    assert.equal(pending.status, 0, pending.stderr);
-    assert.match(pending.stdout, /^retry$/m);
+    assert.notEqual(check(response).status, 0);
   }
 });
 
@@ -218,7 +205,6 @@ test('manual recovery only downloads the original artifact and runs the same gua
     "github.event_name == 'workflow_dispatch' && github.repository == 'apideck-libraries/vault-core' && github.ref == 'refs/heads/main'"
   );
   assert.equal(recover.environment, 'iframe-vault');
-  assert.equal(recover.env?.WAIT_FOR_NPM, undefined);
   assert.deepEqual(recover.permissions, { actions: 'read', contents: 'read' });
   const [validate, download, ...dispatch] = recover.steps;
   assert.equal(validate.env.RUN_ID, '${{ inputs.release_run_id }}');
